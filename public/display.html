@@ -112,6 +112,16 @@
   .podium.offline .name::after { content: ' · offline'; font-family: var(--font-ui); font-size: 1.6vh; opacity: .6; text-transform: none; }
   .podium.control::before { content: ''; position: absolute; top: .9vh; left: 50%; transform: translateX(-50%); width: 6vh; height: .55vh; border-radius: 99px; background: var(--gold); opacity: .9; }
 
+  /* drawn names */
+  .podium .name { height: 5.6vh; display: flex; align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0; }
+  .podium .name .sig { height: 4.6vh; }
+  .ringin .sig { height: 1.5em; }
+  .dd-sub .sig { height: 1.6em; }
+  .spot .who .sig { height: 1.8em; }
+  .champ-name .sig { height: 1.15em; max-width: 80vw; filter: drop-shadow(.5vh .5vh 0 #000); }
+  .champ-name .amp { font-size: .5em; vertical-align: middle; }
+  .lobby-names { margin-top: 3vh; display: flex; gap: 3vw; justify-content: center; font-size: 4vh; color: var(--gold); }
+
   #start { position: fixed; inset: 0; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; flex-direction: column;
     gap: 2vh; z-index: 50; cursor: pointer; font-family: var(--font-ui); text-align: center; }
   #start h1 { font-family: var(--font-board); font-size: 7vh; margin: 0; color: var(--gold); text-transform: uppercase; }
@@ -160,7 +170,7 @@
   });
 
   const valueHtml = (v) => `<span class="dollar">$</span>${Number(v).toLocaleString('en-US')}`;
-  const playerName = (slot) => (state.players[slot] && state.players[slot].name) || `Player ${slot + 1}`;
+  const pname = (slot) => J.nameHtml(state.players[slot]);
 
   function boardHtml(v) {
     const b = v.board;
@@ -195,9 +205,9 @@
     html += `<div class="clue-text${c.revealed ? ' with-response' : ''}" id="cluetext"><div>${esc(c.text)}</div></div>`;
     html += mediaHtml(c.media);
     if (c.revealed) html += `<div class="response"><small>Correct response</small>${esc(c.response)}</div>`;
-    if (c.result && c.result.correct) html += `<div class="ringin right">${esc(playerName(c.result.slot))} · correct</div>`;
-    else if (c.result && !c.result.correct) html += `<div class="ringin wrong">${esc(playerName(c.result.slot))} · incorrect</div>`;
-    else if (c.buzzer != null && !c.revealed) html += `<div class="ringin">${esc(playerName(c.buzzer))}</div>`;
+    if (c.result && c.result.correct) html += `<div class="ringin right">${pname(c.result.slot)} · correct</div>`;
+    else if (c.result && !c.result.correct) html += `<div class="ringin wrong">${pname(c.result.slot)} · incorrect</div>`;
+    else if (c.buzzer != null && !c.revealed) html += `<div class="ringin">${pname(c.buzzer)}</div>`;
     else if (c.armed) html += `<div class="status-chip open">Buzzers open</div>`;
     else if (c.timeUp && !c.revealed) html += `<div class="status-chip">Time's up</div>`;
     return html + '</div>';
@@ -205,7 +215,7 @@
 
   function ddHtml(v) {
     const c = v.clue;
-    const who = c.ddPlayer != null ? `<b>${esc(playerName(c.ddPlayer))}</b> is making a wager…` : 'Who found it?';
+    const who = c.ddPlayer != null ? `<b>${pname(c.ddPlayer)}</b> is making a wager…` : 'Who found it?';
     return `<div class="full"><div class="clue-meta"><span>${esc(c.category)}</span><span class="val">${money(c.boardValue)}</span></div>
       <div class="dd-splash">Daily<br>Double</div><div class="dd-sub">${who}</div></div>`;
   }
@@ -213,8 +223,10 @@
   function finalHtml(v) {
     const f = v.final;
     if (v.phase === 'final_category') {
-      const n = f.eligible.length;
-      const status = n ? `Wagers in: ${f.wagered.length} of ${n}` : 'No one has a positive score. Nobody plays Final Jeopardy!';
+      const n = f.needWager.length;
+      let status = n ? `Wagers in: ${f.wagered.length} of ${n}` : '';
+      if (!f.eligible.length) status = 'No one has a positive score. Nobody plays Final Jeopardy!';
+      else if (f.casual) status = `Everyone plays tonight! ${status}`;
       return `<div class="full"><div class="fj-logo">Final Jeopardy!</div><div class="fj-cat">${esc(f.category)}</div><div class="fj-status">${status}</div></div>`;
     }
     if (v.phase === 'final_clue') {
@@ -228,7 +240,7 @@
     if (s != null && f.answers[s] !== undefined) {
       const ans = (f.answers[s] || '').trim();
       const judged = f.judged[s];
-      html += `<div class="spot"><div class="who">${esc(playerName(s))}</div>
+      html += `<div class="spot"><div class="who">${pname(s)}</div>
         <div class="ans${ans ? '' : ' blank'}">${ans ? esc(ans) : 'No response'}</div>
         ${judged !== undefined ? `<div class="wag">Wager: ${money(f.wagers[s] || 0)}<span class="verdict ${judged ? 'ok' : 'no'}">${judged ? 'Correct' : 'Incorrect'}</span></div>` : ''}
       </div>`;
@@ -253,7 +265,7 @@
     if (!joined.length) return `<div class="full"><div class="logo">JEOPARDY!</div></div>`;
     const top = Math.max(...joined.map((p) => p.score));
     const winners = joined.filter((p) => p.score === top);
-    const names = winners.map((p) => esc(p.name)).join(' & ');
+    const names = winners.map((p) => J.nameHtml(p)).join(' <span class="amp">&amp;</span> ');
     return `<div class="full"><div class="champ">${winners.length > 1 ? 'Co-champions' : "Tonight's champion"}</div>
       <div class="champ-name">${names}</div><div class="champ-score">${money(top)}</div></div>`;
   }
@@ -274,7 +286,7 @@
       if (v.final && v.phase === 'final_judging' && v.final.spotlight === p.slot) cls.push('buzzed');
       if (v.final && ['final_category', 'final_clue', 'final_judging'].includes(v.phase) && !v.final.eligible.includes(p.slot)) cls.push('tried');
       return `<div class="${cls.join(' ')}" data-slot="${p.slot}"><div class="score${p.score < 0 ? ' neg' : ''}">${money(p.score)}</div>
-        <div class="lights">${'<i></i>'.repeat(9)}</div><div class="name">${esc(p.name)}</div></div>`;
+        <div class="lights">${'<i></i>'.repeat(9)}</div><div class="name">${J.nameHtml(p)}</div></div>`;
     }).join('');
   }
 

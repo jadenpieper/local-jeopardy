@@ -198,6 +198,7 @@ async function hostAction(action, b) {
     case 'setScore': game.setScore(b.slot, b.score); return {};
     case 'rename': game.rename(b.slot, b.name); return {};
     case 'kick': game.kick(b.slot); return {};
+    case 'clearSig': game.clearSig(b.slot); return {};
     case 'addPlayer': return game.join(b.name);
     case 'settings': game.updateSettings(b || {}); return {};
     case 'buzz': return game.buzz(b.slot, b.armSeq, b.reaction); // Joy-Con / gamepad attached to the host laptop
@@ -255,7 +256,7 @@ async function handleApi(req, res, url) {
   }
 
   if (parts[1] === 'join' && req.method === 'POST') {
-    return json(res, 200, game.join(b.name, b.token));
+    return json(res, 200, game.join(b.name, b.token, b.sig));
   }
 
   if (parts[1] === 'player') {
@@ -266,10 +267,20 @@ async function handleApi(req, res, url) {
       case 'wager': game.submitWager(slot, b.amount); return json(res, 200, { ok: true });
       case 'final-answer': game.submitFinalAnswer(slot, b.text); return json(res, 200, { ok: true });
       case 'rename': game.rename(slot, b.name); return json(res, 200, { ok: true });
+      case 'profile': game.join(b.name, b.token, b.sig === undefined ? undefined : b.sig); return json(res, 200, { ok: true });
       case 'leave': game.kick(slot); return json(res, 200, { ok: true });
     }
   }
   return json(res, 404, { error: 'Not found' });
+}
+
+// Drawn names are served as images (cached by version) so they aren't resent with every update.
+function serveSig(res, slot) {
+  const sig = game.sigs[slot];
+  if (!sig || !game.s.players[slot]?.token) { res.writeHead(404); return res.end(); }
+  const buf = Buffer.from(sig.data.slice(sig.data.indexOf(',') + 1), 'base64');
+  res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
+  res.end(buf);
 }
 
 function handleEvents(req, res, url) {
@@ -299,6 +310,8 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/events') return handleEvents(req, res, url);
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+    const sigM = url.pathname.match(/^\/sig\/(\d+)$/);
+    if (sigM) return serveSig(res, Number(sigM[1]));
     if (PAGES[url.pathname]) return serveStatic(res, PAGES[url.pathname]);
     if (req.method === 'GET' && /^\/[\w\-]+\.(js|css|png|svg|ico|webmanifest)$/.test(url.pathname)) return serveStatic(res, url.pathname.slice(1));
     res.writeHead(404, { 'Content-Type': 'text/plain' });

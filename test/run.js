@@ -165,8 +165,8 @@ test('undo restores scores and phase', async () => {
   assert.strictEqual(g.s.clue.revealed, false);
 });
 
-test('double jeopardy: lowest score picks; final jeopardy flow', async () => {
-  const { g } = newGame();
+test('double jeopardy: lowest score picks; final jeopardy flow (classic rules)', async () => {
+  const { g } = newGame({ casualFinal: false });
   g.start();
   g.s.players[0].score = 3000; g.s.players[1].score = -200; g.s.players[2].score = 1000;
   g.nextRound();
@@ -197,6 +197,61 @@ test('double jeopardy: lowest score picks; final jeopardy flow', async () => {
   assert.strictEqual(g.s.players[2].score, 0);
   g.finish();
   assert.strictEqual(g.s.phase, 'gameover');
+});
+
+test('casual Final Jeopardy!: everyone plays, negative can wager up to |score|-1, $0 cannot wager', () => {
+  const { g } = newGame();
+  assert.strictEqual(g.settings.casualFinal, true, 'on by default');
+  g.start();
+  g.s.players[0].score = 3000; g.s.players[1].score = -500; g.s.players[2].score = 0;
+  g.nextRound(); g.nextRound();
+  assert.strictEqual(g.s.phase, 'final_category');
+  assert.deepStrictEqual(g.s.final.eligible, [0, 1, 2]);
+  assert.strictEqual(g.finalMaxWager(1), 499);
+  assert.strictEqual(g.finalMaxWager(2), 0);
+  assert.throws(() => g.submitWager(1, 500), /between \$0 and \$499/);
+  assert.throws(() => g.submitWager(2, 1), /can't wager/);
+  g.submitWager(1, 499);
+  g.submitWager(2, 0);
+  const pv = g.view('player', 2);
+  assert.strictEqual(pv.me.finalMax, 0);
+  assert.strictEqual(pv.me.finalEligible, true);
+  assert.deepStrictEqual(g.view('display').final.needWager, [0, 1]);
+  g.finalShowClue();
+  g.submitFinalAnswer(1, 'Eiffel Tower');
+  g.submitFinalAnswer(2, 'Eiffel Tower');
+  g.finalLock();
+  g.finalJudge(1, true);
+  assert.strictEqual(g.s.players[1].score, -1, 'best case is -$1');
+  g.finalJudge(2, true);
+  assert.strictEqual(g.s.players[2].score, 0, '$0 player answers but nothing changes');
+  // A player at -$1 can wager nothing
+  g.s.players[0].score = -1;
+  assert.strictEqual(g.finalMaxWager(0), 0);
+});
+
+test('drawn names: join with drawing, update, served version, cleared on kick', () => {
+  const g = new Game();
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+  const r = g.join('', null, { data: png, w: 300, h: 100 });
+  assert.strictEqual(g.s.players[r.slot].name, 'Player 1', 'drawn-only gets a text fallback');
+  let v = g.view('display').players[r.slot];
+  assert.ok(v.sigV > 0);
+  assert.strictEqual(v.sigW, 300);
+  const v1 = v.sigV;
+  g.join('Ann', r.token, { data: png, w: 200, h: 100 });
+  v = g.view('display').players[r.slot];
+  assert.ok(v.sigV > v1, 'new version after redraw');
+  assert.strictEqual(v.name, 'Ann');
+  g.join('Ann', r.token, null);
+  assert.strictEqual(g.view('display').players[r.slot].sigV, null, 'typed name removes drawing');
+  g.join('', r.token, { data: png, w: 10, h: 10 });
+  assert.throws(() => g.join('X', null, { data: 'data:text/html;base64,AAAA', w: 1, h: 1 }), /could not be read/);
+  assert.throws(() => g.join('', null), /Type or draw/);
+  g.kick(r.slot);
+  assert.strictEqual(g.sigs[r.slot], undefined);
+  const saved = JSON.parse(JSON.stringify(g.serialize()));
+  assert.ok('sigs' in saved);
 });
 
 test('views hide responses and tokens from non-hosts', () => {

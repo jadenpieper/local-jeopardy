@@ -76,6 +76,8 @@
   .prow .pbtns { display: flex; gap: 4px; }
   .prow .pbtns button { padding: 4px 8px; font-size: 12px; }
   .prow.empty { opacity: .55; }
+  .prow .pname .sig { height: 1.8em; }
+  .ftable .sig, .status .sig, .note .sig { height: 1.5em; }
   .ctrl { width: 16px; height: 16px; accent-color: var(--gold); }
 
   /* final */
@@ -187,6 +189,7 @@
 
   function onState(v) { state = v; render(); }
 
+  const nameH = (slot) => J.nameHtml(state.players[slot]);
   const nameOf = (slot) => (slot != null && state.players[slot] && state.players[slot].name) || (slot != null ? `Player ${slot + 1}` : '—');
   const PHASES = { lobby: 'Lobby', board: 'Board', dd_wager: 'Daily Double', clue: 'Clue', final_category: 'Final Jeopardy! · wagers', final_clue: 'Final Jeopardy! · responses', final_judging: 'Final Jeopardy! · judging', gameover: 'Game over' };
 
@@ -235,7 +238,7 @@
       const buzzed = c && c.buzzer === p.slot && !c.revealed;
       return `<div class="prow${v.control === p.slot ? ' control' : ''}${buzzed ? ' buzzed' : ''}">
         <input type="radio" class="ctrl" name="ctrl" title="In control (picks next clue)" data-slot="${p.slot}" ${v.control === p.slot ? 'checked' : ''}>
-        <div class="pname">${esc(p.name)}<small>${p.connected ? 'phone connected' : 'no phone connected'}${pads ? ` · ${pads} controller${pads > 1 ? 's' : ''}` : ''}${v.control === p.slot ? ' · in control' : ''}</small></div>
+        <div class="pname">${J.nameHtml(p)}<small>${p.sigV ? (/^Player \d+$/.test(p.name) ? 'drawn name · ' : `drawn name (“${esc(p.name)}”) · `) : ''}${p.connected ? 'phone connected' : 'no phone connected'}${pads ? ` · ${pads} controller${pads > 1 ? 's' : ''}` : ''}${v.control === p.slot ? ' · in control' : ''}</small></div>
         <div class="pscore${p.score < 0 ? ' neg' : ''}">${money(p.score)}</div>
         <div class="pbtns">
           <button data-adj="${step}" data-slot="${p.slot}" title="Add ${money(step)}">+${step}</button>
@@ -268,7 +271,7 @@
         <button class="primary big" id="startBtn" ${v.game ? '' : 'disabled'}>Start game</button></div>`;
     } else if (v.phase === 'board') {
       const done = v.board && v.board.remaining === 0;
-      html = `<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${esc(nameOf(v.control))}</b> is in control and picks the next clue.` : 'Pick who is in control in the player list (radio button).'}</p>
+      html = `<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${nameH(v.control)}</b> is in control and picks the next clue.` : 'Pick who is in control in the player list (radio button).'}</p>
         ${done ? `<div class="actions"><button class="primary big" id="nextBig">${v.round === 'DJ' || !v.rounds.includes('DJ') ? 'Go to Final Jeopardy!' : 'Start Double Jeopardy!'}</button></div>` : '<p class="note">Click a value on the board to show that clue on the TV.</p>'}`;
     } else if (v.phase === 'dd_wager') {
       const c = v.clue;
@@ -286,20 +289,20 @@
     } else if (v.phase === 'clue') {
       const c = v.clue;
       let status, cls = '';
-      if (c.revealed) status = c.result ? `${nameOf(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
-      else if (c.buzzer != null) { status = `${nameOf(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}`; cls = 'in'; }
+      if (c.revealed) status = c.result ? `${nameH(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
+      else if (c.buzzer != null) { status = `${nameH(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}`; cls = 'in'; }
       else if (c.armed) { status = 'Buzzers OPEN'; cls = 'open'; }
       else if (c.timeUp) status = "Time's up. Nobody rang in.";
       else status = c.tried.length ? 'Buzzers closed' : 'Read the clue, then open the buzzers.';
-      const tried = c.tried.length ? `<p class="note">Already answered: ${c.tried.map(nameOf).map(esc).join(', ')}</p>` : '';
-      const order = c.buzzOrder && c.buzzOrder.length > 1 ? `<p class="note">Buzz order (reaction time): ${c.buzzOrder.map((b) => `${esc(nameOf(b.slot))} ${b.reaction}ms`).join(' · ')}</p>` : '';
+      const tried = c.tried.length ? `<p class="note">Already answered: ${c.tried.map(nameH).join(', ')}</p>` : '';
+      const order = c.buzzOrder && c.buzzOrder.length > 1 ? `<p class="note">Buzz order (reaction time): ${c.buzzOrder.map((b) => `${nameH(b.slot)} ${b.reaction}ms`).join(' · ')}</p>` : '';
       const value = c.dd ? `Daily Double · ${money(c.wager)}` : money(c.value);
       const answering = c.buzzer != null && !c.revealed;
       html = `<div class="cur-meta"><span>${esc(c.category)}</span><span class="v">${value}</span></div>
         <div class="cur-text">${esc(c.text)}</div>${mediaLinks(c.media)}
         ${c.categoryComment ? `<p class="note">Category note: ${esc(c.categoryComment)}</p>` : ''}
         <div class="cur-resp"><small>Correct response</small>${esc(c.response)}</div>
-        <div class="status ${cls}">${esc(status)}</div>${tried}${order}
+        <div class="status ${cls}">${status}</div>${tried}${order}
         <div class="actions">
           ${!c.dd && !c.revealed && !answering ? `<button class="primary big" id="armBtn" ${c.armed ? 'disabled' : ''}>${c.tried.length || c.timeUp ? 'Reopen buzzers' : 'Open buzzers'}<kbd>Space</kbd></button>` : ''}
           ${answering ? `<button class="good big" id="rightBtn">Correct +${money(c.value)}<kbd>C</kbd></button><button class="bad big" id="wrongBtn">Incorrect −${money(c.value)}<kbd>X</kbd></button>` : ''}
@@ -312,15 +315,17 @@
       const f = v.final;
       const rows = f.eligible.map((s) => {
         const w = f.wagers[s];
-        return `<tr><td><b>${esc(nameOf(s))}</b></td><td>${money(state.players[s].score)}</td>
-          <td>${w != null ? money(w) : '<span class="note">waiting…</span>'}</td>
-          <td>${v.phase === 'final_clue' ? `<span class="ans">${esc(f.answers[s] || '')}</span>` : `<input type="number" min="0" data-fw="${s}" placeholder="enter" style="width:100px">`}</td></tr>`;
+        const max = f.maxWagers ? f.maxWagers[s] : null;
+        const noWager = max === 0;
+        return `<tr><td><b>${nameH(s)}</b></td><td>${money(state.players[s].score)}</td>
+          <td>${noWager ? '<span class="note">can\'t wager</span>' : w != null ? money(w) : '<span class="note">waiting…</span>'}${!noWager && max != null && v.phase === 'final_category' ? `<div class="note">max ${money(max)}</div>` : ''}</td>
+          <td>${v.phase === 'final_clue' ? `<span class="ans">${esc(f.answers[s] || '')}</span>` : noWager ? '' : `<input type="number" min="0" max="${max}" data-fw="${s}" placeholder="enter" style="width:100px">`}</td></tr>`;
       }).join('');
       const head = v.phase === 'final_clue' ? '<th>Response (live)</th>' : '<th>Enter for them</th>';
       html = `<div class="cur-meta"><span>${esc(f.category)}</span><span class="v">Final Jeopardy!</span></div>
         <div class="cur-text">${esc(f.text)}</div>${mediaLinks(f.media)}
         <div class="cur-resp"><small>Correct response</small>${esc(f.response)}</div>
-        ${v.phase === 'final_clue' ? '<div class="status open" id="fjClock">Responses open</div>' : '<div class="status">Players are wagering. The TV shows only the category.</div>'}
+        ${v.phase === 'final_clue' ? '<div class="status open" id="fjClock">Responses open</div>' : `<div class="status">Players are wagering. The TV shows only the category.${f.casual ? ' Casual rules: everyone plays.' : ''}</div>`}
         ${f.eligible.length ? `<table class="ftable"><tr><th>Player</th><th>Score</th><th>Wager</th>${head}</tr>${rows}</table>` : '<p>Nobody has a positive score, so nobody plays Final Jeopardy!</p>'}
         <div class="actions" style="margin-top:12px">
           ${v.phase === 'final_category' ? `<button class="primary big" id="fjShowBtn">Show the clue (${Math.round(v.settings.finalAnswerMs / 1000)}s)</button>` : '<button class="big" id="fjLockBtn">Close responses now</button>'}
@@ -331,7 +336,7 @@
       const f = v.final;
       const rows = (f.order || f.eligible).map((s) => {
         const judged = f.judged[s];
-        return `<tr><td><b>${esc(nameOf(s))}</b></td><td><span class="ans">${esc(f.answers[s] || '—')}</span></td><td>${money(f.wagers[s] || 0)}</td>
+        return `<tr><td><b>${nameH(s)}</b></td><td><span class="ans">${esc(f.answers[s] || '—')}</span></td><td>${money(f.wagers[s] || 0)}</td>
           <td>${judged === undefined ? `<button data-fshow="${s}" ${f.shown[s] ? 'disabled' : ''}>Show on TV</button> <button class="good" data-fj="${s}" data-ok="1">✓</button> <button class="bad" data-fj="${s}" data-ok="0">✗</button>`
             : `<b style="color:${judged ? 'var(--green)' : 'var(--red)'}">${judged ? 'Correct' : 'Incorrect'}</b>`}</td></tr>`;
       }).join('');
@@ -344,11 +349,11 @@
         <button class="primary big" id="finishBtn">Finish game</button></div>`;
       keyParts.push(JSON.stringify(f));
     } else if (v.phase === 'gameover') {
-      const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score).map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${money(p.score)}</td></tr>`).join('');
+      const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score).map((p) => `<tr><td><b>${J.nameHtml(p)}</b></td><td>${money(p.score)}</td></tr>`).join('');
       html = `<h2>Game over</h2><table class="ftable">${rows}</table>
         <div class="actions" style="margin-top:12px"><button class="big" id="openGames">Pick another game</button><button class="big" id="replayBtn">Back to lobby (reset scores)</button></div>`;
     }
-    keyParts.push(JSON.stringify(v.players.map((p) => [p.name, p.joined])), v.control, v.round, v.game && v.game.file, v.board && v.board.remaining);
+    keyParts.push(JSON.stringify(v.players.map((p) => [p.name, p.joined, p.sigV])), v.control, v.round, v.game && v.game.file, v.board && v.board.remaining);
     const key = keyParts.join('|');
     if (key === currentKey) return;
     // Keep typed input values across re-renders
@@ -478,11 +483,12 @@
         <label>Buzz fairness window (ms). Higher is fairer on slow Wi-Fi but feels less snappy.</label><input id="sCol" type="number" min="0" max="1000" step="10" value="${s.buzzCollectMs}">
         <label>Final Jeopardy! think time (seconds)</label><input id="sFin" type="number" min="5" max="300" value="${s.finalAnswerMs / 1000}">
         <label>Reopen buzzers automatically after a wrong answer</label><input id="sRe" type="checkbox" ${s.autoRearm ? 'checked' : ''} style="width:20px;height:20px">
+        <label>Casual Final Jeopardy!: everyone plays. Below zero (−$x) may wager up to $x−1, so the best finish is −$1. At $0 you can't wager but still answer. Takes effect when Final Jeopardy! starts.</label><input id="sCasual" type="checkbox" ${s.casualFinal ? 'checked' : ''} style="width:20px;height:20px">
       </div><div class="actions" style="margin-top:16px"><button class="primary" id="sSave">Save</button>
       <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
       $('#sSave').addEventListener('click', () => act('settings', {
         buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
-        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked,
       }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
       $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
     }, { refreshOnState: false });
@@ -493,7 +499,8 @@
     const p = state.players[slot];
     showModal('player', `Edit ${p.name}`, (body) => {
       body.innerHTML = `<div class="form-grid"><label>Name</label><input id="eName" value="${esc(p.name)}" maxlength="16">
-        <label>Score</label><input id="eScore" type="number" step="100" value="${p.score}"></div>
+        <label>Score</label><input id="eScore" type="number" step="100" value="${p.score}">
+        ${p.sigV ? `<label>Drawn name</label><div style="display:flex;gap:10px;align-items:center"><span style="font-size:22px">${J.nameHtml(p)}</span><button id="eClearSig">Use typed name instead</button></div>` : ''}</div>
         <div class="actions" style="margin-top:16px"><button class="primary" id="eSave">Save</button><span style="flex:1"></span><button class="bad" id="eKick">Remove player</button></div>`;
       $('#eSave').addEventListener('click', async () => {
         try {
@@ -502,6 +509,7 @@
           closeModal();
         } catch (e) { toast(e.message, 'error'); }
       });
+      on('eClearSig', () => act('clearSig', { slot }).then(closeModal, () => {}));
       $('#eKick').addEventListener('click', () => { if (confirm(`Remove ${p.name} from the game?`)) act('kick', { slot }).then(closeModal, () => {}); });
     }, { refreshOnState: false });
   }

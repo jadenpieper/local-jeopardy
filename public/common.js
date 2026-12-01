@@ -169,5 +169,20 @@
     setTimeout(() => t.remove(), 3700);
   }
 
-  window.J = { money, esc, $, serverNow, remaining, connect, api, armTracker, watchGamepads, prettyPadName, audio, playFx, fitText, toast };
+  /**
+   * A player's name as HTML: their drawing if they drew one, otherwise the typed name.
+   * The drawing is used as a mask filled with the current text color, so it matches
+   * whatever color the surrounding text is (white on blue, dark on gold, and so on).
+   */
+  function nameHtml(p, extraClass = '') {
+    if (!p) return '';
+    if (p.sigV) {
+      const url = `/sig/${p.slot}?v=${p.sigV}`;
+      const ratio = (p.sigW / p.sigH).toFixed(3);
+      return `<span class="sig ${extraClass}" role="img" aria-label="${esc(p.name)}" title="${esc(p.name)}" style="aspect-ratio:${ratio};-webkit-mask-image:url('${url}');mask-image:url('${url}')"></span>`;
+    }
+    return `<span class="${extraClass}">${esc(p.name || (p.slot != null ? `Player ${p.slot + 1}` : ''))}</span>`;
+  }
+
+  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, watchGamepads, prettyPadName, audio, playFx, fitText, toast };
 })();

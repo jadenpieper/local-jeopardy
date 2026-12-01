@@ -54,6 +54,20 @@
   #conn { display: none; background: var(--red); text-align: center; font-size: 13px; font-weight: 700; padding: 4px; }
   body.offline #conn { display: block; }
   .hidden { display: none !important; }
+  header .name .sig { height: 1.7em; }
+  #buzz .sig { height: 1.3em; }
+  .standings .sig { height: 1.5em; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #030a52; padding: 5px; border-radius: 14px; }
+  .tabs button { border: none; border-radius: 10px; padding: 12px; font-weight: 800; font-size: 16px; background: transparent; color: #b8c0f0; }
+  .tabs button.on { background: var(--gold); color: var(--blue-ink); }
+  .pad-wrap { position: relative; border-radius: 16px; overflow: hidden; background: #0b1466; border: 2px dashed #3b4bbd; }
+  .pad-wrap::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 26%; border-bottom: 2px solid rgba(255,255,255,.18); pointer-events: none; }
+  .pad-wrap .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8e98d8; font-weight: 700; pointer-events: none; font-size: 18px; }
+  #pad { display: block; width: 100%; height: min(34vh, 260px); touch-action: none; }
+  .pad-tools { display: flex; gap: 8px; }
+  .pad-tools button { flex: 1; border: none; border-radius: 10px; padding: 10px; background: #26348f; color: #fff; font-weight: 700; }
+  .small-input { width: 100%; font-size: 17px; padding: 12px; border-radius: 10px; border: 2px solid #2b3a9e; background: #fff; color: var(--ink); }
+  .note { font-size: 13px; opacity: .7; text-align: center; margin: 0; }
 </style>
 </head>
 <body>
@@ -61,9 +75,19 @@
 
 <section id="join" class="hidden">
   <h1>JEOPARDY!</h1>
-  <p>Enter your name to grab a podium.</p>
-  <input id="name" class="big-input" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name">
+  <p id="joinIntro">Type or draw your name to grab a podium.</p>
+  <div class="tabs"><button data-mode="type" class="on">Type it</button><button data-mode="draw">Draw it</button></div>
+  <div id="typeBox">
+    <input id="name" class="big-input" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name">
+  </div>
+  <div id="drawBox" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+    <div class="pad-wrap"><canvas id="pad"></canvas><div class="hint" id="padHint">Draw your name here with your finger</div></div>
+    <div class="pad-tools"><button id="padUndo">Undo stroke</button><button id="padClear">Clear</button></div>
+    <input id="altName" class="small-input" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Name in text too (optional)">
+    <p class="note">Your drawing appears on the TV podium, the scoreboard and everywhere your name shows.</p>
+  </div>
   <button id="joinBtn" class="btn">Join game</button>
+  <button id="cancelEdit" class="btn secondary hidden">Cancel</button>
 </section>
 
 <section id="game" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0">
@@ -81,18 +105,141 @@
   let state = null, conn = null, lastMainKey = '', earlyUntil = 0, buzzPending = false;
   let finalDraft = '', finalSendTimer = null, wagerSentFor = null;
 
+  // ---------- name pad (draw your name) ----------
+  const pad = (() => {
+    const canvas = $('#pad');
+    const ctx = canvas.getContext('2d');
+    let strokes = [], current = null, dpr = 1;
+    const WIDTH = 7;
+    function resize() {
+      dpr = window.devicePixelRatio || 1;
+      const r = canvas.getBoundingClientRect();
+      if (!r.width) return;
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+      redraw();
+    }
+    function drawStroke(c, pts, scale = dpr, ox = 0, oy = 0, width = WIDTH) {
+      c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#fff'; c.fillStyle = '#fff';
+      c.lineWidth = width * scale;
+      if (pts.length === 1) { c.beginPath(); c.arc((pts[0].x - ox) * scale, (pts[0].y - oy) * scale, width * scale / 2, 0, Math.PI * 2); c.fill(); return; }
+      c.beginPath();
+      c.moveTo((pts[0].x - ox) * scale, (pts[0].y - oy) * scale);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+        c.quadraticCurveTo((pts[i].x - ox) * scale, (pts[i].y - oy) * scale, (mx - ox) * scale, (my - oy) * scale);
+      }
+      const last = pts[pts.length - 1];
+      c.lineTo((last.x - ox) * scale, (last.y - oy) * scale);
+      c.stroke();
+    }
+    function redraw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const s of strokes) drawStroke(ctx, s);
+      $('#padHint').classList.toggle('hidden', strokes.length > 0);
+    }
+    const pt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      current = [pt(e)];
+      strokes.push(current);
+      redraw();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!current) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of evs) current.push(pt(ev));
+      redraw();
+    });
+    const end = () => { current = null; };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    $('#padUndo').addEventListener('click', () => { strokes.pop(); redraw(); });
+    $('#padClear').addEventListener('click', () => { strokes = []; redraw(); });
+    window.addEventListener('resize', resize);
+    return {
+      resize,
+      clear() { strokes = []; redraw(); },
+      isEmpty: () => strokes.length === 0,
+      // Crop to the ink, scale to at most 180px tall, and return a transparent PNG.
+      export() {
+        if (!strokes.length) return null;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const s of strokes) for (const p of s) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+        // Thicken the ink relative to the drawing's size so it stays bold when shown small on the TV podiums.
+        const inkW = Math.max(WIDTH, (maxY - minY) * 0.085);
+        const padPx = inkW;
+        minX -= padPx; minY -= padPx; maxX += padPx; maxY += padPx;
+        const w = maxX - minX, h = maxY - minY;
+        const scale = Math.min(180 / h, 900 / w, 3);
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(w * scale));
+        out.height = Math.max(1, Math.round(h * scale));
+        const c = out.getContext('2d');
+        for (const s of strokes) drawStroke(c, s, scale, minX, minY, inkW);
+        return { data: out.toDataURL('image/png'), w: out.width, h: out.height };
+      },
+    };
+  })();
+
+  let joinMode = 'type', editing = false;
+  function setMode(m) {
+    joinMode = m;
+    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
+    $('#typeBox').classList.toggle('hidden', m !== 'type');
+    $('#drawBox').classList.toggle('hidden', m !== 'draw');
+    if (m === 'draw') requestAnimationFrame(pad.resize); else setTimeout(() => $('#name').focus(), 50);
+  }
+  document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
   function showJoin(msg) {
+    editing = false;
+    $('#joinIntro').textContent = 'Type or draw your name to grab a podium.';
+    $('#joinBtn').textContent = 'Join game';
+    $('#cancelEdit').classList.add('hidden');
     $('#game').classList.add('hidden');
     $('#join').classList.remove('hidden');
     if (msg) toast(msg);
-    setTimeout(() => $('#name').focus(), 50);
+    setMode(joinMode);
   }
 
+  function showEdit() {
+    editing = true;
+    const me = state.players[state.me.slot];
+    $('#joinIntro').textContent = me.sigV ? 'Redraw your name, or switch to typing it.' : 'Change your name, or draw it instead.';
+    $('#joinBtn').textContent = 'Save';
+    $('#cancelEdit').classList.remove('hidden');
+    $('#name').value = me.name || '';
+    $('#altName').value = /^Player \d+$/.test(me.name || '') ? '' : me.name || '';
+    pad.clear();
+    $('#game').classList.add('hidden');
+    $('#join').classList.remove('hidden');
+    setMode(me.sigV ? 'draw' : 'type');
+  }
+  $('#cancelEdit').addEventListener('click', () => { $('#join').classList.add('hidden'); $('#game').classList.remove('hidden'); });
+
   async function join() {
-    const name = $('#name').value.trim();
-    if (!name) { toast('Enter your name first.', 'error'); return; }
+    let name, sig;
+    if (joinMode === 'type') {
+      name = $('#name').value.trim();
+      if (!name) { toast('Type your name first.', 'error'); return; }
+      sig = null; // typed name replaces any drawing
+    } else {
+      name = $('#altName').value.trim();
+      sig = pad.export();
+      if (!sig && !editing) { toast('Draw your name first.', 'error'); return; }
+      if (!sig) sig = undefined; // editing with an empty pad keeps the current drawing
+    }
     try {
-      const r = await api('/api/join', { name, token });
+      if (editing) {
+        await api('/api/player/profile', { token, name, sig });
+        $('#join').classList.add('hidden');
+        $('#game').classList.remove('hidden');
+        toast('Saved', 'ok');
+        return;
+      }
+      const r = await api('/api/join', { name, token, sig });
       token = r.token;
       try { localStorage.setItem(KEY, token); } catch {}
       start();
@@ -148,18 +295,18 @@
   });
 
   // ---------- rendering ----------
-  const nameOf = (slot) => (state.players[slot] && state.players[slot].name) || `Player ${slot + 1}`;
+  const nameOf = (slot) => J.nameHtml(state.players[slot]);
 
   function buzzerState() {
     const v = state, c = v.clue, me = v.me;
     if (v.phase !== 'clue' || !c) return { cls: '', label: 'Wait', sub: v.phase === 'board' ? `${v.control === me.slot ? 'You pick the next clue!' : 'Next clue coming up'}` : '' };
-    if (c.dd) return c.buzzer === me.slot ? { cls: 'in', label: 'Your Daily Double', sub: 'Answer out loud' } : { cls: 'other', label: 'Daily Double', sub: `${esc(nameOf(c.buzzer))} is answering` };
+    if (c.dd) return c.buzzer === me.slot ? { cls: 'in', label: 'Your Daily Double', sub: 'Answer out loud' } : { cls: 'other', label: 'Daily Double', sub: `${nameOf(c.buzzer)} is answering` };
     if (c.revealed) {
       if (c.result && c.result.slot === me.slot) return c.result.correct ? { cls: 'ok', label: 'Correct!', sub: `+${money(c.value)}` } : { cls: 'locked', label: 'Incorrect', sub: '' };
       return { cls: '', label: 'Wait', sub: '' };
     }
     if (c.buzzer === me.slot) return { cls: 'in', label: "You're in!", sub: 'Answer out loud' };
-    if (c.buzzer != null) return { cls: 'other', label: esc(nameOf(c.buzzer)), sub: 'rang in' };
+    if (c.buzzer != null) return { cls: 'other', label: nameOf(c.buzzer), sub: 'rang in' };
     if (me.tried) return { cls: 'locked', label: 'Locked out', sub: 'You already answered this clue' };
     if (performance.now() < earlyUntil) return { cls: 'early', label: 'Too early!', sub: 'Wait for the buzzers to open' };
     if (c.armed) return { cls: 'open', label: 'Buzz!', sub: '' };
@@ -169,7 +316,9 @@
 
   function render(force) {
     const v = state, me = v.me;
-    $('#myName').textContent = me.name || '';
+    const myP = v.players[me.slot];
+    const myNameHtml = J.nameHtml(myP);
+    if ($('#myName').dataset.h !== myNameHtml) { $('#myName').innerHTML = myNameHtml; $('#myName').dataset.h = myNameHtml; }
     const sc = $('#myScore');
     sc.textContent = money(me.score);
     sc.classList.toggle('neg', me.score < 0);
@@ -186,20 +335,25 @@
         <button class="btn" id="sendWager">Lock in wager</button></div>`;
     } else if (v.phase === 'dd_wager') {
       key = 'ddwait';
-      html = `<div class="cat">${esc(v.clue.category)}</div><div id="buzz" class="other">Daily Double<small>${v.clue.ddPlayer != null ? esc(nameOf(v.clue.ddPlayer)) + ' is wagering' : ''}</small></div>`;
+      html = `<div class="cat">${esc(v.clue.category)}</div><div id="buzz" class="other">Daily Double<small>${v.clue.ddPlayer != null ? nameOf(v.clue.ddPlayer) + ' is wagering' : ''}</small></div>`;
     } else if (v.phase === 'final_category') {
       const f = v.final;
       if (!me.finalEligible) {
         key = 'fj-out';
         html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="cat">${esc(f.category)}</p><p>Only players with a positive score play Final Jeopardy! Enjoy the show.</p></div>`;
+      } else if (me.finalMax === 0) {
+        key = 'fj-nowager';
+        html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="cat">${esc(f.category)}</p>
+          <p>With ${money(me.score)} you can't wager, but you still get to answer the clue. Get ready!</p></div>`;
       } else {
         const mine = f.wagers[me.slot];
         key = `fjw:${mine}:${me.finalMax}`;
         html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="cat">${esc(f.category)}</p>
           <p>Wager $0 up to ${money(me.finalMax)}. Nobody else sees it until it's revealed.</p>
+          ${me.score < 0 ? `<p>You're below zero, so if you get it right the best you can finish is -$1.</p>` : ''}
           ${mine != null ? `<div class="response-box">Locked in: ${money(mine)}. You can still change it.</div>` : ''}
           <input id="wager" class="big-input" type="number" inputmode="numeric" min="0" max="${me.finalMax}" placeholder="Wager" value="${mine ?? ''}">
-          <div class="quick"><button data-w="0">$0</button><button data-w="${Math.floor(me.finalMax / 2)}">Half</button><button data-w="${me.finalMax}">All in</button></div>
+          <div class="quick"><button data-w="0">$0</button><button data-w="${Math.floor(me.finalMax / 2)}">Half</button><button data-w="${me.finalMax}">${me.score < 0 ? 'Max' : 'All in'}</button></div>
           <button class="btn" id="sendWager">${mine != null ? 'Update wager' : 'Lock in wager'}</button></div>`;
       }
     } else if (v.phase === 'final_clue') {
@@ -215,16 +369,16 @@
       }
     } else if (v.phase === 'final_judging' || v.phase === 'gameover') {
       const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score)
-        .map((p) => `<div class="${p.slot === me.slot ? 'me' : ''}"><span>${esc(p.name)}</span><span>${money(p.score)}</span></div>`).join('');
+        .map((p) => `<div class="${p.slot === me.slot ? 'me' : ''}"><span>${J.nameHtml(p)}</span><span>${money(p.score)}</span></div>`).join('');
       key = `end:${v.phase}:${rows}:${v.final && v.final.responseShown}`;
       html = `<div class="panel"><h2>${v.phase === 'gameover' ? 'Final scores' : 'Final Jeopardy!'}</h2>
         ${v.final && v.final.responseShown ? `<div class="response-box">${esc(v.final.response)}</div>` : ''}</div><div class="standings">${rows}</div>`;
     } else if (v.phase === 'lobby') {
-      key = `lobby:${v.game ? v.game.title : ''}`;
+      key = `lobby:${v.game ? v.game.title : ''}:${me.name}:${v.players[me.slot].sigV}`;
       html = `<div class="panel"><h2>You're in!</h2><p>Waiting for the host to start the game${v.game ? `: <b>${esc(v.game.title)}</b>` : ''}.</p>
         <p>When a clue is up, wait for the host to open the buzzers, then hit the big button. Ringing in too early locks you out for a moment.</p></div>
         <div id="buzz" class="ready">Practice<small>Tap to test your buzzer</small></div>
-        <div class="foot"><a href="#" id="rename">Change name</a><a href="#" id="leave">Leave game</a></div>`;
+        <div class="foot"><a href="#" id="rename">Change or redraw name</a><a href="#" id="leave">Leave game</a></div>`;
     } else {
       const b = buzzerState();
       const c = v.clue;
@@ -273,11 +427,7 @@
       try { await api('/api/player/leave', { token }); } catch {}
     });
     const rename = $('#rename');
-    if (rename) rename.addEventListener('click', async (e) => {
-      e.preventDefault();
-      const n = prompt('New name', state.me.name || '');
-      if (n) api('/api/player/rename', { token, name: n }).catch((err) => toast(err.message, 'error'));
-    });
+    if (rename) rename.addEventListener('click', (e) => { e.preventDefault(); showEdit(); });
   }
 
   function tick() {

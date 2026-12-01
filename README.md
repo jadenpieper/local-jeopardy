@@ -28,7 +28,7 @@ No installs beyond **Node.js 18 or newer**. The project has zero npm dependencie
    ```
 3. **Host:** on the laptop, open `http://localhost:3000/host` and enter the PIN.
 4. **TV:** on the display machine, open the *TV display* address and click once. That turns on sound and full screen. Press **F** to toggle full screen.
-5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser, then enter a name.
+5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser. Then either **type** a name or **draw** it with a finger. A drawn name shows up everywhere: the TV podiums, the ring-in banner, Daily Double and Final Jeopardy! screens, the champion screen, the host console and the phone itself. Players can change or redraw their name from the lobby.
 6. Host: **Games → Download from J! Archive**, pick a season and game (or type a game id), click **Load**, then **Start game**.
 
 All devices must be on the same Wi-Fi. The first time you run it, Windows or macOS may ask whether to allow Node.js on the network. Choose **Allow**, at least for private networks.
@@ -49,7 +49,14 @@ A small **Practice Game (sample)** is included, so you can test everything befor
 
 **Daily Doubles** are marked "DD" on the host's board only. The player in control types a wager on their phone, or the host can enter it. No buzzers are used.
 
-**Final Jeopardy!**: only players with a positive score play. They wager on their phones while the TV shows the category. The host shows the clue (30-second timer), and players type their responses. Then the host goes from lowest to highest score: **Show on TV**, then ✓ or ✗, which reveals the wager.
+**Final Jeopardy!**: by default the game uses **casual rules**, so everyone plays:
+- A positive score can wager $0 up to their score, as usual.
+- A negative score of −$x can wager up to $x−1, so the best possible finish is −$1.
+- At $0 (or −$1) you can't wager, but you still answer the clue.
+
+To use the official rule instead (only positive scores play), turn off *Casual Final Jeopardy!* in **Settings**. The setting takes effect when Final Jeopardy! starts.
+
+The rest of Final Jeopardy! works the same either way: players wager on their phones while the TV shows the category. The host shows the clue (30-second timer), and players type their responses. Then the host goes from lowest to highest score: **Show on TV**, then ✓ or ✗, which reveals the wager.
 
 Host shortcuts: `Space` open buzzers · `C` correct · `X` incorrect · `R` reveal · `B` back to board · `Ctrl+Z` undo.
 
@@ -96,7 +103,8 @@ Notes:
 
 ## Settings and options
 
-- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, and auto-reopening buzzers after a wrong answer.
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, and casual Final Jeopardy! rules (on by default).
+- A player's **Edit** button in the host console can also switch a drawn name back to the typed one.
 - Environment variables:
   - `PORT=8080 npm start` uses a different port.
   - `HOST_PIN=1234 npm start` sets a fixed PIN. Otherwise a random PIN is saved in `data/host-pin.txt`.
