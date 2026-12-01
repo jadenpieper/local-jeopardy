@@ -225,6 +225,145 @@ test('intro music plays at the start only when there is an intro file, and the h
   assert.strictEqual(h.s.intro, false, 'picking the first clue ends the intro');
 });
 
+function hostlessGame() {
+  const { g, a, b, c } = newGame({ hostless: true, answerWindowMs: 5000 });
+  g.delays = { board: 30, nobody: 30, round: 30, fjClue: 30, fjNext: 30, fjEnd: 30 };
+  return { g, a, b, c };
+}
+
+test('hostless: player in control picks, rings in, reveals with a second press, judges themselves', async () => {
+  const { g } = hostlessGame();
+  assert.throws(() => newGame().g.playerSelect(0, 0, 0), /host picks/);
+  g.playerStart();
+  g.setControl(0);
+  assert.throws(() => g.playerSelect(1, 0, 0), /Ann's pick/);
+  g.playerSelect(0, 0, 0);
+  const c = g.s.clue;
+  assert.strictEqual(c.armed, true, 'buzzers open by themselves');
+  g.buzz(1, c.armSeq, 100);
+  await sleep(40);
+  assert.strictEqual(c.buzzer, 1);
+  assert.strictEqual(g.buzz(1, c.armSeq, 0).reason, 'answering', 'accidental double tap ignored');
+  c.buzzAt -= 1000;
+  assert.strictEqual(g.buzz(2, c.armSeq, 0).reason, 'closed', 'others cannot reveal');
+  assert.strictEqual(g.buzz(1, c.armSeq, 0).reason, 'revealed');
+  assert.strictEqual(c.revealed, true);
+  assert.strictEqual(g.view('display').clue.response, c.response, 'TV shows the response');
+  assert.strictEqual(g.view('display').clue.awaitJudge, 1);
+  assert.throws(() => g.selfJudge(2, true), /nothing for you to judge/);
+  g.selfJudge(1, true);
+  assert.strictEqual(g.s.players[1].score, 200);
+  assert.strictEqual(g.s.control, 1, 'right answer takes control');
+  assert.strictEqual(g.s.fx.type, 'correct');
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'board', 'back to the board by itself');
+  assert.strictEqual(g.s.used['J:0:0'], true);
+
+  // Wrong answer: lose the value; the response is already out, so the clue ends.
+  g.playerSelect(1, 0, 1);
+  g.buzz(2, g.s.clue.armSeq, 100);
+  await sleep(40);
+  g.s.clue.buzzAt -= 1000;
+  g.buzz(2, g.s.clue.armSeq, 0);
+  g.selfJudge(2, false);
+  assert.strictEqual(g.s.players[2].score, -400);
+  assert.strictEqual(g.s.control, 1);
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'board');
+});
+
+test('hostless: nobody rings in, Daily Double, and the round moves on by itself', async () => {
+  const { g } = hostlessGame();
+  g.start();
+  g.setControl(0);
+  g.playerSelect(0, 3, 0);
+  clearTimeout(g.timers.window);
+  g.onWindowEnd(g.s.clue.armSeq);
+  assert.strictEqual(g.s.clue.revealed, true, 'response shown when nobody rings in');
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'board');
+
+  g.playerSelect(0, 2, 3); // Daily Double
+  assert.strictEqual(g.s.phase, 'dd_wager');
+  g.submitWager(0, 500);
+  g.s.clue.buzzAt -= 1000;
+  assert.strictEqual(g.buzz(0, 0, 0).reason, 'revealed');
+  g.selfJudge(0, true);
+  assert.strictEqual(g.s.players[0].score, 500);
+  await sleep(60);
+
+  // Clear the rest of the round: Double Jeopardy! starts by itself.
+  for (let col = 0; col < 6; col++) for (let row = 0; row < 5; row++) if (col !== 5 || row !== 4) g.s.used[`J:${col}:${row}`] = true;
+  g.playerSelect(g.s.control, 5, 4);
+  clearTimeout(g.timers.window);
+  g.onWindowEnd(g.s.clue.armSeq);
+  await sleep(120);
+  assert.strictEqual(g.s.round, 'DJ', 'next round started by itself');
+  assert.strictEqual(g.s.phase, 'board');
+});
+
+test('hostless Final Jeopardy!: clue after wagers, players judge in order, response last', async () => {
+  const { g } = hostlessGame();
+  g.start();
+  g.s.players[0].score = 3000; g.s.players[1].score = 1000; g.s.players[2].score = 2000;
+  g.nextRound(); g.nextRound();
+  assert.strictEqual(g.s.phase, 'final_category');
+  g.submitWager(0, 100); g.submitWager(1, 1000);
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'final_category', 'waits for every wager');
+  g.submitWager(2, 2000);
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'final_clue', 'clue shown by itself');
+  g.submitFinalAnswer(0, 'a'); g.submitFinalAnswer(1, 'b'); g.submitFinalAnswer(2, 'c');
+  g.finalLock();
+  const f = g.s.final;
+  assert.deepStrictEqual(f.order, [1, 2, 0], 'lowest score first');
+  assert.strictEqual(g.view('display').final.spotlight, 1);
+  assert.strictEqual(g.view('display').final.response, null, 'correct response hidden on TV');
+  assert.strictEqual(g.view('player', 1).final.response, f.response, 'judging player sees it privately');
+  assert.strictEqual(g.view('player', 0).final.response, null);
+  assert.throws(() => g.selfJudge(0, true), /not your turn/);
+  g.selfJudge(1, true);
+  assert.strictEqual(g.s.players[1].score, 2000);
+  await sleep(60);
+  assert.strictEqual(g.view('display').final.spotlight, 2);
+  g.selfJudge(2, false);
+  await sleep(60);
+  g.selfJudge(0, true);
+  await sleep(60);
+  assert.strictEqual(g.s.final.responseShown, true, 'correct response shown at the end');
+  assert.strictEqual(g.view('display').final.response, f.response);
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'gameover');
+});
+
+test('hostless: host console does not show where the Daily Doubles are', () => {
+  const { g } = newGame();
+  g.start();
+  const marked = (v) => v.board.cells.flat().filter((x) => x.dd).length;
+  assert.ok(marked(g.view('host')) > 0, 'normal games mark them for the host');
+  g.updateSettings({ hostless: true });
+  assert.strictEqual(marked(g.view('host')), 0);
+  assert.strictEqual(marked(g.view('display')), 0);
+});
+
+test('max players can be changed; seats with players cannot be removed', () => {
+  const { g } = newGame();
+  g.updateSettings({ maxPlayers: 5 });
+  assert.strictEqual(g.s.players.length, 5);
+  assert.strictEqual(g.view('display').players.length, 5);
+  assert.strictEqual(g.join('Dee').slot, 3);
+  assert.throws(() => g.updateSettings({ maxPlayers: 3 }), /Dee \(seat 4\) is still in the game/);
+  g.kick(3);
+  g.updateSettings({ maxPlayers: 3 });
+  assert.strictEqual(g.s.players.length, 3);
+  assert.throws(() => g.updateSettings({ maxPlayers: 0 }), /between 1 and 8/);
+  assert.throws(() => g.updateSettings({ maxPlayers: 9 }), /between 1 and 8/);
+  const g2 = new Game();
+  g2.restore(JSON.parse(JSON.stringify(g.serialize())), sample());
+  assert.strictEqual(g2.settings.maxPlayers, 3);
+});
+
 test('daily double wager limits and scoring', () => {
   const { g } = newGame();
   g.start();

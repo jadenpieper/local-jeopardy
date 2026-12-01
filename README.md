@@ -67,6 +67,22 @@ Host shortcuts: `Space` open buzzers · `C` correct · `X` incorrect · `R` reve
 
 **Undo** reverses the last scoring or step. Use it for misclicks or to accept an answer after discussion. Each player's **Edit** button sets their name or score directly.
 
+### Hostless mode
+
+Turn on **Hostless mode** in **Settings** to play without a host:
+
+1. A player taps **Start the game** on their phone, or someone clicks **Start game** on the laptop.
+2. The player in control picks a clue on their phone. The buzzers open by themselves, with extra time to read the clue.
+3. The first player to ring in answers out loud, then **presses again** (phone or Joy-Con) to show the correct response on the TV.
+4. They say whether they were right: **✓ / ✗** on their phone, or on a Joy-Con a **quick press = right, hold = wrong**. Right takes control. There are no rebounds, because the response is already showing.
+5. The board comes back by itself. If nobody rings in, the TV shows the response and moves on. When the board is empty, the next round starts by itself.
+
+Daily Doubles: the player wagers on their phone, answers, presses to reveal, then judges themselves.
+
+Final Jeopardy!: the clue appears once every wager is in. When time's up, the TV shows each response from lowest to highest score. On a player's turn, only their phone shows the correct response, and they mark themselves right or wrong, which reveals their wager. The correct response appears on the TV at the end, followed by the final scores.
+
+The host console still works in hostless mode for fixing mistakes: Undo, editing scores, judging for someone. It doesn't show where the Daily Doubles are.
+
 ### Fair buzzing on Wi-Fi
 
 Each device times its own reaction from the moment *it* saw the buzzers open. After the first buzz arrives, the server waits a short window (150 ms by default) and picks the fastest reaction. A phone with laggy Wi-Fi isn't penalized. You can change the window in **Settings**.
@@ -116,12 +132,13 @@ To use your own sounds, put audio files in the `sounds/` folder with names like 
 
 ## Settings and options
 
-- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), and Easy Host Mode (off by default).
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), Easy Host Mode (off by default), Hostless mode (off by default) and Max players.
 - A player's **Edit** button in the host console can also switch a drawn name back to the typed one.
+- **Max players** in Settings changes the number of podiums (1–8). To lower it, remove the players in the extra seats first.
 - Environment variables:
   - `PORT=8080 npm start` uses a different port.
   - `HOST_PIN=1234 npm start` sets a fixed PIN. Otherwise a random PIN is saved in `data/host-pin.txt`.
-  - `MAX_PLAYERS=4 npm start` sets the number of podiums.
+  - `MAX_PLAYERS=4 npm start` sets the number of podiums for a fresh start. Once a game has been saved, the **Max players** setting is used instead.
 - The game state is saved to `data/state.json`. If the server restarts mid-game, it picks up where it left off, and phones reconnect automatically.
 
 ---

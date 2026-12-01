@@ -124,18 +124,23 @@
 
   // onPress(unit, key) fires on each new button press. Options: { split: false } never splits
   // (phones: any button buzzes anyway), or { splitFor(baseKey, gp) } to decide per controller.
+  // { onHold(unit, key), holdMs } fires once a button has been held that long; { onRelease(unit, key, heldMs) } on release.
   function watchGamepads(onPress, onChange = () => {}, opts = {}) {
     const splitFor = opts.split === false ? () => false : opts.splitFor;
-    const prev = {};
+    const holdMs = opts.holdMs || 800;
+    const prev = {}, downAt = {}, held = {};
     let lastSig = '';
     const read = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []);
     function poll() {
       const units = padUnits(read(), splitFor);
       const sig = units.map((u) => u.key).join('|');
       if (sig !== lastSig) { lastSig = sig; onChange(units); }
+      const now = performance.now();
       for (const u of units) {
         const pressed = u.pressed();
-        if (pressed && !prev[u.key]) onPress(u, u.key);
+        if (pressed && !prev[u.key]) { downAt[u.key] = now; held[u.key] = false; onPress(u, u.key); }
+        if (pressed && !held[u.key] && now - downAt[u.key] >= holdMs) { held[u.key] = true; if (opts.onHold) opts.onHold(u, u.key); }
+        if (!pressed && prev[u.key] && opts.onRelease) opts.onRelease(u, u.key, now - (downAt[u.key] || now));
         prev[u.key] = pressed;
       }
     }
@@ -322,5 +327,17 @@
     return `<span class="drawn ${extraClass}" role="img" aria-label="Drawn response" style="aspect-ratio:${(d.w / d.h).toFixed(3)};-webkit-mask-image:url('${url}');mask-image:url('${url}')"></span>`;
   }
 
-  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, drawingHtml, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, stopFx, loadCustomSounds, fitText, toast };
+  // Hostless self-judging with a controller: a quick press means right, holding about a second means wrong.
+  // isJudging(slot) says whether that player is being asked; judge(slot, correct) sends the answer.
+  // Returns handlers to pass to watchGamepads; onPress returns true when the press was taken for judging.
+  function judgeByPress(isJudging, judge) {
+    const judging = {}; // key -> slot, for presses that started while that player was being asked
+    return {
+      onPress(slot, key) { if (slot != null && isJudging(slot)) { judging[key] = slot; return true; } return false; },
+      onHold(u, key) { if (key in judging) { judge(judging[key], false); judging[key] = undefined; } },
+      onRelease(u, key) { if (judging[key] !== undefined && key in judging) judge(judging[key], true); delete judging[key]; },
+    };
+  }
+
+  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, drawingHtml, judgeByPress, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, stopFx, loadCustomSounds, fitText, toast };
 })();

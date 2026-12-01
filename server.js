@@ -208,7 +208,8 @@ async function hostAction(action, b) {
     case 'finalShowClue': game.finalShowClue(); return {};
     case 'finalLock': game.finalLock(); return {};
     case 'finalShowAnswer': game.finalShowAnswer(b.slot); return {};
-    case 'finalJudge': game.finalJudge(b.slot, !!b.correct); return {};
+    case 'finalJudge': if (game.settings.hostless) game.selfJudge(b.slot, !!b.correct); else game.finalJudge(b.slot, !!b.correct); return {};
+    case 'selfJudge': game.selfJudge(b.slot, !!b.correct); return {}; // hostless: on behalf of a player (Joy-Con on this laptop, or an override)
     case 'finalShowResponse': game.finalShowResponse(); return {};
     case 'games': return { games: listLocalGames() };
     case 'deleteGame': {
@@ -269,6 +270,9 @@ async function handleApi(req, res, url) {
       case 'buzz': return json(res, 200, game.buzz(slot, b.armSeq, b.reaction));
       case 'wager': game.submitWager(slot, b.amount); return json(res, 200, { ok: true });
       case 'final-answer': game.submitFinalAnswer(slot, b.text); return json(res, 200, { ok: true });
+      case 'select': game.playerSelect(slot, b.col, b.row); return json(res, 200, { ok: true });
+      case 'start': game.playerStart(); return json(res, 200, { ok: true });
+      case 'judge': game.selfJudge(slot, !!b.correct); return json(res, 200, { ok: true });
       case 'final-drawing': game.submitFinalDrawing(slot, b.drawing || null); return json(res, 200, { ok: true });
       case 'rename': game.rename(slot, b.name); return json(res, 200, { ok: true });
       case 'profile': game.join(b.name, b.token, b.sig === undefined ? undefined : b.sig); return json(res, 200, { ok: true });

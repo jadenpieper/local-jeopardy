@@ -209,6 +209,7 @@
     if (c.revealed) html += `<div class="response"><small>Correct response</small>${esc(c.response)}</div>`;
     if (c.result && c.result.correct) html += `<div class="ringin right">${pname(c.result.slot)} · correct</div>`;
     else if (c.result && !c.result.correct) html += `<div class="ringin wrong">${pname(c.result.slot)} · incorrect</div>`;
+    else if (c.awaitJudge != null) html += `<div class="ringin">Was ${pname(c.awaitJudge)} right?</div>`;
     else if (c.buzzer != null && !c.revealed) html += `<div class="ringin">${pname(c.buzzer)}</div>`;
     else if (c.armed) html += `<div class="status-chip open">Buzzers open</div>`;
     else if (c.timeUp && !c.revealed) html += `<div class="status-chip">Time's up</div>`;
@@ -246,7 +247,8 @@
       html += `<div class="spot"><div class="who">${pname(s)}</div>
         ${drawn ? `<div class="ans drawn-ans">${J.drawingHtml(s, drawn, null, 'fjdraw')}</div>`
           : `<div class="ans${ans ? '' : ' blank'}">${ans ? esc(ans) : 'No response'}</div>`}
-        ${judged !== undefined ? `<div class="wag">Wager: ${money(f.wagers[s] || 0)}<span class="verdict ${judged ? 'ok' : 'no'}">${judged ? 'Correct' : 'Incorrect'}</span></div>` : ''}
+        ${judged !== undefined ? `<div class="wag">Wager: ${money(f.wagers[s] || 0)}<span class="verdict ${judged ? 'ok' : 'no'}">${judged ? 'Correct' : 'Incorrect'}</span></div>`
+          : v.hostless && f.turn === s ? `<div class="wag">${pname(s)}, were you right? Answer on your phone.</div>` : ''}
       </div>`;
     } else {
       html += `<div class="clue-text" id="cluetext" style="max-height:34vh"><div>${esc(f.text)}</div></div>`;

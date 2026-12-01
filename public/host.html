@@ -305,7 +305,8 @@
     } else if (v.phase === 'clue') {
       const c = v.clue;
       let status, cls = '';
-      if (c.revealed) status = c.result ? `${nameH(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
+      if (c.revealed && c.awaitJudge != null) { status = `${nameH(c.awaitJudge)} is checking their answer (right or wrong)`; cls = 'in'; }
+      else if (c.revealed) status = c.result ? `${nameH(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
       else if (c.buzzer != null) { status = `${nameH(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}${c.answerTimeUp ? ' · time\'s up! Judge them.' : ''}`; cls = 'in'; }
       else if (c.armed) { status = 'Buzzers OPEN'; cls = 'open'; }
       else if (c.timeUp) status = "Time's up. Nobody rang in.";
@@ -325,7 +326,8 @@
           ${!c.revealed ? `<button class="big" id="revealBtn">Reveal response<kbd>R</kbd></button>` : ''}
           ${c.revealed ? `<button class="primary big" id="boardBtn">Back to board<kbd>B</kbd></button>` : ''}
         </div>
-        ${!c.revealed && (!c.armed || v.settings.easyHost) && c.buzzer == null && !c.tried.length && !c.dd ? '<p class="note"><button class="link" id="cancelClue">Picked the wrong clue? Put it back</button></p>' : ''}`;
+        ${c.awaitJudge != null ? `<div class="actions"><span class="note">Judge for them:</span><button class="good" id="selfRight">✓ Right</button><button class="bad" id="selfWrong">✗ Wrong</button></div>` : ''}
+        ${!c.revealed && (!c.armed || v.settings.easyHost || v.settings.hostless) && c.buzzer == null && !c.tried.length && !c.dd ? '<p class="note"><button class="link" id="cancelClue">Picked the wrong clue? Put it back</button></p>' : ''}`;
       keyParts.push(JSON.stringify(c));
     } else if (v.phase === 'final_category' || v.phase === 'final_clue') {
       const f = v.final;
@@ -393,6 +395,8 @@
     on('boardBtn', () => actQuiet('board'));
     on('cancelClue', () => actQuiet('board', { markUsed: false }));
     on('skipIntro', () => actQuiet('skipIntro'));
+    on('selfRight', () => actQuiet('selfJudge', { slot: state.clue.awaitJudge, correct: true }));
+    on('selfWrong', () => actQuiet('selfJudge', { slot: state.clue.awaitJudge, correct: false }));
     on('fjShowBtn', () => actQuiet('finalShowClue'));
     on('fjLockBtn', () => actQuiet('finalLock'));
     on('fjRespBtn', () => actQuiet('finalShowResponse'));
@@ -457,14 +461,21 @@
 
   // ---------- controllers (Joy-Cons) attached to this laptop ----------
   let padFlash = null;
+  // Hostless: a player judging themselves with a Joy-Con on this laptop: quick press = right, hold = wrong.
+  const padJudge = J.judgeByPress(
+    (slot) => !!state && state.hostless && ((state.phase === 'clue' && state.clue && state.clue.awaitJudge === slot)
+      || (state.phase === 'final_judging' && state.final && state.final.turn === slot && state.final.judged[slot] === undefined)),
+    (slot, correct) => host('selfJudge', { slot, correct }).catch(() => {}),
+  );
   const pads = J.watchGamepads((gp, key) => {
     padFlash = key;
     if (modal && modal.kind === 'pads') { modal.refresh(true); }
     const slot = padAssign[key];
     if (slot == null || !state) return;
+    if (padJudge.onPress(slot, key)) return;
     const payload = J.armTracker.payload(state);
     host('buzz', { slot, ...payload }).catch(() => {});
-  }, () => { if (modal && modal.kind === 'pads') modal.refresh(true); }, { splitFor: (baseKey) => padSplit[baseKey] });
+  }, () => { if (modal && modal.kind === 'pads') modal.refresh(true); }, { splitFor: (baseKey) => padSplit[baseKey], onHold: padJudge.onHold, onRelease: padJudge.onRelease });
 
   function savePads() { try { localStorage.setItem(PAD_KEY, JSON.stringify(padAssign)); localStorage.setItem(SPLIT_KEY, JSON.stringify(padSplit)); } catch {} }
 
@@ -517,6 +528,8 @@
         <label>Buzz fairness window (ms). Higher is fairer on slow Wi-Fi but feels less snappy.</label><input id="sCol" type="number" min="0" max="1000" step="10" value="${s.buzzCollectMs}">
         <label>Final Jeopardy! think time (seconds)</label><input id="sFin" type="number" min="5" max="300" value="${s.finalAnswerMs / 1000}">
         <label>Reopen buzzers automatically after a wrong answer</label><input id="sRe" type="checkbox" ${s.autoRearm ? 'checked' : ''} style="width:20px;height:20px">
+        <label><b>Max players</b> (podiums, 1–8). To lower it, remove players in the extra seats first.</label><input id="sMax" type="number" min="1" max="8" step="1" value="${state.players.length}">
+        <label><b>Hostless mode</b>: no host needed. The player in control picks clues on their phone, buzzers open by themselves, and after answering the player presses again to see the response and says whether they were right (Joy-Con: quick press = right, hold = wrong). Final Jeopardy! is judged by each player, lowest score first.</label><input id="sHostless" type="checkbox" ${s.hostless ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Easy Host Mode</b>: buzzers open by themselves as soon as a clue appears, so you don't have to press Open buzzers. Players get extra ring-in time to read the clue (about 2–15 seconds, by clue length). Good for casual play.</label><input id="sEasy" type="checkbox" ${s.easyHost ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Draw Final Jeopardy! responses</b>: players write their response with a finger on their phone, and the drawing is shown on the TV. Turn off to have them type instead. Takes effect when Final Jeopardy! starts.</label><input id="sDraw" type="checkbox" ${s.drawFinal ? 'checked' : ''} style="width:20px;height:20px">
         <label>Casual Final Jeopardy!: everyone plays. Below zero (−$x) may wager up to $x−1, so the best finish is −$1. At $0 you can't wager but still answer. Takes effect when Final Jeopardy! starts.</label><input id="sCasual" type="checkbox" ${s.casualFinal ? 'checked' : ''} style="width:20px;height:20px">
@@ -524,7 +537,7 @@
       <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
       $('#sSave').addEventListener('click', () => act('settings', {
         buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
-        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked, hostless: $('#sHostless').checked, maxPlayers: +$('#sMax').value,
       }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
       $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
     }, { refreshOnState: false });

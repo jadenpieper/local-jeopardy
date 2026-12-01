@@ -43,6 +43,17 @@
   .clue { font-family: var(--font-clue); text-transform: uppercase; font-weight: 700; line-height: 1.35; font-size: 17px; text-align: center; }
   .response-box { text-align: center; padding: 12px; border-radius: 12px; background: rgba(255,200,61,.12); border: 1px solid rgba(255,200,61,.5); color: var(--gold); font-weight: 700; }
   .standings { display: flex; flex-direction: column; gap: 8px; }
+  .judge { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn.good { background: #1b7a47; color: #fff; }
+  .btn.bad { background: #a12b2b; color: #fff; }
+  .myans { text-align: center; font-size: 22px; font-weight: 800; text-transform: uppercase; }
+  .mydraw { text-align: center; color: #fff; } .mydraw .fjdraw { height: 110px; max-width: 100%; }
+  .pick-title { text-align: center; margin: 0; color: var(--gold); }
+  .pickboard { display: grid; gap: 4px; flex: 1; }
+  .pcol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .pcat { font-size: 10px; font-weight: 800; text-transform: uppercase; text-align: center; min-height: 3.6em; display: flex; align-items: center; justify-content: center; background: #0b1466; border-radius: 6px; padding: 3px; overflow-wrap: anywhere; }
+  .pval { flex: 1; min-height: 44px; border: none; border-radius: 6px; background: #1a2bb5; color: var(--gold); font-weight: 900; font-size: 17px; }
+  .pval:disabled { background: #0a1150; }
   .standings div { display: flex; justify-content: space-between; padding: 12px 14px; background: #0b1466; border-radius: 12px; font-weight: 700; font-size: 18px; }
   .standings .me { outline: 2px solid var(--gold); }
 
@@ -289,7 +300,8 @@
   async function buzz() {
     if (!state || buzzPending) return;
     const c = state.clue;
-    if (state.phase !== 'clue' || !c || c.dd || c.revealed || c.buzzer != null) return;
+    const revealPress = state.hostless && state.phase === 'clue' && c && c.buzzer === state.me.slot && !c.revealed;
+    if (!revealPress && (state.phase !== 'clue' || !c || c.dd || c.revealed || c.buzzer != null)) return;
     const payload = J.armTracker.payload(state);
     buzzPending = true;
     try {
@@ -306,7 +318,14 @@
   }
 
   // Gamepad / Joy-Con paired to this phone: any button buzzes
-  J.watchGamepads(() => { buzz(); }, undefined, { split: false });
+  // Hostless: while I'm judging myself, a quick press means right and holding means wrong.
+  const padJudge = J.judgeByPress(
+    () => !!state && state.hostless && ((state.phase === 'clue' && state.clue && state.clue.awaitJudge === state.me.slot)
+      || (state.phase === 'final_judging' && state.final && state.final.turn === state.me.slot && state.final.judged[state.me.slot] === undefined)),
+    (slot, correct) => selfJudge(correct),
+  );
+  J.watchGamepads((u, key) => { if (!padJudge.onPress(state && state.me.slot, key)) buzz(); }, undefined,
+    { split: false, onHold: padJudge.onHold, onRelease: padJudge.onRelease });
   // Keyboard (handy for testing on a laptop)
   document.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); buzz(); }
@@ -314,16 +333,23 @@
 
   // ---------- rendering ----------
   const nameOf = (slot) => J.nameHtml(state.players[slot]);
+  const judgeButtons = () => `<div class="judge"><button class="btn good" id="judgeRight">✓ I was right</button><button class="btn bad" id="judgeWrong">✗ I was wrong</button></div>
+    <p class="note">With a Joy-Con: quick press = right, hold = wrong.</p>`;
+  async function selfJudge(correct) {
+    try { await api('/api/player/judge', { token, correct }); } catch (e) { toast(e.message, 'error'); }
+  }
 
   function buzzerState() {
     const v = state, c = v.clue, me = v.me;
     if (v.phase !== 'clue' || !c) return { cls: '', label: 'Wait', sub: v.phase === 'board' ? `${v.control === me.slot ? 'You pick the next clue!' : 'Next clue coming up'}` : '' };
-    if (c.dd) return c.buzzer === me.slot ? { cls: 'in', label: 'Your Daily Double', sub: 'Answer out loud' } : { cls: 'other', label: 'Daily Double', sub: `${nameOf(c.buzzer)} is answering` };
+    const hl = v.hostless;
+    if (c.dd && !c.revealed) return c.buzzer === me.slot ? { cls: 'in', label: 'Your Daily Double', sub: hl ? 'Answer out loud, then tap to see the response' : 'Answer out loud' } : { cls: 'other', label: 'Daily Double', sub: `${nameOf(c.buzzer)} is answering` };
     if (c.revealed) {
+      if (c.awaitJudge != null && c.awaitJudge !== me.slot) return { cls: 'other', label: 'Judging…', sub: `${nameOf(c.awaitJudge)} is checking their answer` };
       if (c.result && c.result.slot === me.slot) return c.result.correct ? { cls: 'ok', label: 'Correct!', sub: `+${money(c.value)}` } : { cls: 'locked', label: 'Incorrect', sub: '' };
       return { cls: '', label: 'Wait', sub: '' };
     }
-    if (c.buzzer === me.slot) return { cls: 'in', label: "You're in!", sub: 'Answer out loud' };
+    if (c.buzzer === me.slot) return { cls: 'in', label: "You're in!", sub: hl ? 'Answer out loud, then tap again to see the response' : 'Answer out loud' };
     if (c.buzzer != null) return { cls: 'other', label: nameOf(c.buzzer), sub: 'rang in' };
     if (me.tried) return { cls: 'locked', label: 'Locked out', sub: 'You already answered this clue' };
     if (performance.now() < earlyUntil) return { cls: 'early', label: 'Too early!', sub: 'Wait for the buzzers to open' };
@@ -396,18 +422,46 @@
             <p style="font-size:13px">Your response saves as you type. Whatever is here when time runs out counts.</p></div>`;
         }
       }
+    } else if (v.phase === 'final_judging' && v.hostless && v.final.turn === me.slot && v.final.judged[me.slot] === undefined) {
+      // Hostless Final Jeopardy!: my turn to judge my own response. The correct response is only on my phone.
+      const f = v.final;
+      const mine = f.drawings && f.drawings[me.slot] ? `<div class="mydraw">${J.drawingHtml(me.slot, f.drawings[me.slot], null, 'fjdraw')}</div>` : `<div class="myans">${esc((f.answers[me.slot] || '').trim() || 'No response')}</div>`;
+      key = `fjturn:${me.slot}:${f.drawings && f.drawings[me.slot] ? f.drawings[me.slot].v : ''}`;
+      html = `<div class="panel"><h2>Your turn!</h2><p>Your response is on the TV now.</p>${mine}
+        <div class="response-box"><small>Correct response (only you can see this)</small><br>${esc(f.response)}</div>
+        <p>Were you right? Everyone sees your wager once you answer.</p>
+        ${judgeButtons()}</div>`;
     } else if (v.phase === 'final_judging' || v.phase === 'gameover') {
       const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score)
         .map((p) => `<div class="${p.slot === me.slot ? 'me' : ''}"><span>${J.nameHtml(p)}</span><span>${money(p.score)}</span></div>`).join('');
-      key = `end:${v.phase}:${rows}:${v.final && v.final.responseShown}`;
-      html = `<div class="panel"><h2>${v.phase === 'gameover' ? 'Final scores' : 'Final Jeopardy!'}</h2>
+      const waiting = v.phase === 'final_judging' && v.hostless && v.final.turn != null && v.final.turn !== me.slot ? `<p>Waiting for ${nameOf(v.final.turn)} to judge their response…</p>` : '';
+      key = `end:${v.phase}:${rows}:${v.final && v.final.responseShown}:${waiting}`;
+      html = `<div class="panel"><h2>${v.phase === 'gameover' ? 'Final scores' : 'Final Jeopardy!'}</h2>${waiting}
         ${v.final && v.final.responseShown ? `<div class="response-box">${esc(v.final.response)}</div>` : ''}</div><div class="standings">${rows}</div>`;
     } else if (v.phase === 'lobby') {
-      key = `lobby:${v.game ? v.game.title : ''}:${me.name}:${v.players[me.slot].sigV}`;
+      key = `lobby:${v.game ? v.game.title : ''}:${me.name}:${v.players[me.slot].sigV}:${v.hostless}`;
       html = `<div class="panel"><h2>You're in!</h2><p>Waiting for the host to start the game${v.game ? `: <b>${esc(v.game.title)}</b>` : ''}.</p>
         <p>When a clue is up, wait for the host to open the buzzers, then hit the big button. Ringing in too early locks you out for a moment.</p></div>
+        ${v.hostless ? `<p>No host tonight: you pick clues on your phone, ring in, then tap again to see the response and say if you were right.</p>
+          ${v.game ? '<button class="btn" id="startGame">Start the game</button>' : '<p class="note">Waiting for a game to be loaded on the laptop.</p>'}` : ''}
         <div id="buzz" class="ready">Practice<small>Tap to test your buzzer</small></div>
         <div class="foot"><a href="#" id="rename">Change or redraw name</a><a href="#" id="leave">Leave game</a></div>`;
+    } else if (v.hostless && v.phase === 'clue' && v.clue && v.clue.awaitJudge === me.slot) {
+      // Hostless: I revealed the response; now I say whether I was right.
+      const c = v.clue;
+      key = `judge:${c.round}:${c.col}:${c.row}`;
+      html = `<div class="cat">${esc(c.category)} · ${money(c.value)}</div>
+        <div class="panel"><div class="response-box"><small>Correct response</small><br>${esc(c.response)}</div>
+        <p>Were you right?</p>${judgeButtons()}</div>`;
+    } else if (v.hostless && v.phase === 'board' && v.board && (v.control === me.slot || v.control == null)) {
+      // Hostless: I'm in control, so I pick the next clue.
+      const bd = v.board;
+      key = `pick:${v.round}:${JSON.stringify(bd.cells.map((col) => col.map((x) => x.used || x.empty)))}`;
+      const cols = bd.categories.map((cat, ci) => `<div class="pcol"><div class="pcat">${esc(cat.name)}</div>${bd.values.map((val, ri) => {
+        const cell = bd.cells[ci][ri];
+        return cell.used || cell.empty ? '<button class="pval" disabled></button>' : `<button class="pval" data-col="${ci}" data-row="${ri}">${val}</button>`;
+      }).join('')}</div>`).join('');
+      html = `<h2 class="pick-title">Your pick!</h2><div class="pickboard" style="grid-template-columns:repeat(${bd.categories.length},1fr)">${cols}</div>`;
     } else {
       const b = buzzerState();
       const c = v.clue;
@@ -443,6 +497,14 @@
         toast('Wager locked in', 'ok');
       } catch (e) { toast(e.message, 'error'); }
     });
+    const jr = $('#judgeRight'), jw = $('#judgeWrong');
+    if (jr) jr.addEventListener('click', () => selfJudge(true));
+    if (jw) jw.addEventListener('click', () => selfJudge(false));
+    const sg = $('#startGame');
+    if (sg) sg.addEventListener('click', () => api('/api/player/start', { token }).catch((e) => toast(e.message, 'error')));
+    document.querySelectorAll('.pval[data-col]').forEach((btn) => btn.addEventListener('click', () => {
+      api('/api/player/select', { token, col: +btn.dataset.col, row: +btn.dataset.row }).catch((e) => toast(e.message, 'error'));
+    }));
     const fjCanvas = $('#fjPad');
     finalPad = fjCanvas ? makePad({ canvas: fjCanvas, hint: $('#fjHint'), store: finalInk, onStroke: sendFinalDrawing }) : null;
     if (finalPad) {
