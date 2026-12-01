@@ -48,12 +48,12 @@
   .response small { display: block; font-family: var(--font-board); font-size: 2vh; color: #fff; letter-spacing: .15em; opacity: .8; margin-bottom: .6vh; }
   @keyframes rise { from { opacity: 0; transform: translateY(2vh); } to { opacity: 1; transform: none; } }
 
-  .ringin { position: absolute; bottom: 3vh; left: 50%; transform: translateX(-50%); background: var(--gold); color: var(--blue-ink);
+  .ringin { position: absolute; bottom: 3vh; left: 0; right: 0; margin: 0 auto; width: fit-content; background: var(--gold); color: var(--blue-ink);
     padding: 1vh 3vw; border-radius: 1vh; font-weight: 700; font-size: 4.2vh; text-transform: uppercase; letter-spacing: .04em;
     box-shadow: 0 0 4vh rgba(255,200,61,.7); animation: rise .2s both; white-space: nowrap; }
   .ringin.wrong { background: var(--red); color: #fff; box-shadow: 0 0 4vh rgba(255,90,82,.6); }
   .ringin.right { background: var(--green); color: #04220f; box-shadow: 0 0 4vh rgba(53,208,127,.6); }
-  .status-chip { position: absolute; bottom: 3vh; left: 50%; transform: translateX(-50%); font-family: var(--font-ui); font-weight: 600;
+  .status-chip { position: absolute; bottom: 3vh; left: 0; right: 0; margin: 0 auto; width: fit-content; font-family: var(--font-ui); font-weight: 600;
     font-size: 2.3vh; letter-spacing: .08em; text-transform: uppercase; padding: .8vh 2vw; border-radius: 99px; background: rgba(0,0,0,.45); }
   .status-chip.open { background: #fff; color: var(--blue-ink); box-shadow: 0 0 3vh rgba(255,255,255,.6); }
 
@@ -81,8 +81,7 @@
   .verdict.no { background: var(--red); color: #fff; }
 
   /* ---------- lobby / game over ---------- */
-  .logo { font-weight: 700; font-size: 15vh; color: #fff; letter-spacing: .02em; text-shadow: .5vh .5vh 0 #000, 0 0 5vh rgba(255,255,255,.25);
-    background: linear-gradient(#fff 40%, #c9d4ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(.6vh .6vh 0 #000); }
+  .logo { font-weight: 700; font-size: 15vh; color: #fff; letter-spacing: .02em; text-shadow: .6vh .6vh 0 #000, 0 0 5vh rgba(255,255,255,.25); }
   .join { display: flex; gap: 4vw; align-items: center; margin-top: 4vh; text-align: left; }
   .qr { background: #fff; padding: 1.4vh; border-radius: 1vh; width: 27vh; height: 27vh; display: flex; align-items: center; justify-content: center; }
   .qr img, .qr canvas { width: 100% !important; height: 100% !important; image-rendering: pixelated; }

@@ -1,0 +1,127 @@
+# Local Jeopardy!
+
+A Jeopardy! game for your living room. It runs on your home network with:
+
+- **One host** on a laptop. The host console shows the correct responses and runs the game.
+- **One TV display**, a browser on the machine plugged into the TV. It shows the board, clues and scores.
+- **Three players** with phones as buzzers. Nintendo Joy-Cons work as optional buzzers too.
+
+Games come from [J! Archive](https://j-archive.com). The host console can download them directly, or you can use the command-line downloader.
+
+No installs beyond **Node.js 18 or newer**. The project has zero npm dependencies.
+
+---
+
+## Quick start
+
+1. Install Node.js 18+ from https://nodejs.org (check with `node --version`).
+2. In this folder, run:
+   ```
+   npm start
+   ```
+   The window prints the addresses and a **host PIN**:
+   ```
+   Host console : http://localhost:3000/host
+   Host PIN     : 4821
+   TV display   : http://192.168.1.20:3000/display
+   Players join : http://192.168.1.20:3000/play
+   ```
+3. **Host:** on the laptop, open `http://localhost:3000/host` and enter the PIN.
+4. **TV:** on the display machine, open the *TV display* address and click once. That turns on sound and full screen. Press **F** to toggle full screen.
+5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser, then enter a name.
+6. Host: **Games → Download from J! Archive**, pick a season and game (or type a game id), click **Load**, then **Start game**.
+
+All devices must be on the same Wi-Fi. The first time you run it, Windows or macOS may ask whether to allow Node.js on the network. Choose **Allow**, at least for private networks.
+
+A small **Practice Game (sample)** is included, so you can test everything before downloading anything.
+
+---
+
+## How a clue plays
+
+1. The player in control calls a category and value. The host clicks that cell, and the clue appears on the TV.
+2. The host reads the clue aloud, then presses **Space** (*Open buzzers*). The podiums light up and phones turn white.
+3. The first player to ring in gets a gold podium and a 5-second light countdown. Ringing in **before** the buzzers open locks that player out for ¼ second, like the real show.
+4. The host presses **C** (correct) or **X** (incorrect).
+   - Correct: they gain the value, take control and the response shows.
+   - Incorrect: they lose the value, and the buzzers reopen for everyone else.
+5. **R** reveals the response if nobody gets it. **B** returns to the board.
+
+**Daily Doubles** are marked "DD" on the host's board only. The player in control types a wager on their phone, or the host can enter it. No buzzers are used.
+
+**Final Jeopardy!**: only players with a positive score play. They wager on their phones while the TV shows the category. The host shows the clue (30-second timer), and players type their responses. Then the host goes from lowest to highest score: **Show on TV**, then ✓ or ✗, which reveals the wager.
+
+Host shortcuts: `Space` open buzzers · `C` correct · `X` incorrect · `R` reveal · `B` back to board · `Ctrl+Z` undo.
+
+**Undo** reverses the last scoring or step. Use it for misclicks or to accept an answer after discussion. Each player's **Edit** button sets their name or score directly.
+
+### Fair buzzing on Wi-Fi
+
+Each device times its own reaction from the moment *it* saw the buzzers open. After the first buzz arrives, the server waits a short window (150 ms by default) and picks the fastest reaction. A phone with laggy Wi-Fi isn't penalized. You can change the window in **Settings**.
+
+---
+
+## Joy-Cons
+
+You have two options. They work together.
+
+- **Pair to the host laptop** (Bluetooth settings; hold the small sync button on the Joy-Con rail). Each Joy-Con appears as its own controller, so one pair covers two players. In the host console, open **Controllers**, press a button on each Joy-Con to highlight it, and choose who it belongs to. Any button buzzes.
+  - A player with no phone? Click **+ Add player without phone** and give them a Joy-Con.
+- **Pair to the player's own phone.** Any button press on the controller buzzes from that phone's page. This works in Chrome on Android and Safari on iOS 16+. Keep the page open with the screen on.
+
+Browsers only list a controller after you press one of its buttons. Controller assignments are saved in the host laptop's browser.
+
+---
+
+## Downloading games
+
+From the host console: **Games → Download from J! Archive**. Choose a season to browse, download a random game, or enter a game id. The game id is the number at the end of a J! Archive game link, such as `showgame.php?game_id=`**`8000`**.
+
+From the command line:
+```
+node download.js 8000 8001              # specific games
+node download.js --seasons              # list seasons
+node download.js --season 40            # list games in season 40
+node download.js --season 40 --random 3 # 3 random games from season 40
+node download.js --season 40 --latest 5 # 5 most recent games in season 40
+```
+Games are saved as JSON in `games/`. Downloads go one at a time with a pause between them, to be polite to J! Archive, a fan-run site.
+
+Notes:
+- Clues never revealed on the show are blank on the board.
+- Some clues used pictures or video. The TV shows linked pictures when it can, and the host console links to the media.
+- If a page can't be parsed, the raw HTML is saved to `games/_debug/` so the parser can be fixed.
+
+---
+
+## Settings and options
+
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, and auto-reopening buzzers after a wrong answer.
+- Environment variables:
+  - `PORT=8080 npm start` uses a different port.
+  - `HOST_PIN=1234 npm start` sets a fixed PIN. Otherwise a random PIN is saved in `data/host-pin.txt`.
+  - `MAX_PLAYERS=4 npm start` sets the number of podiums.
+- The game state is saved to `data/state.json`. If the server restarts mid-game, it picks up where it left off, and phones reconnect automatically.
+
+---
+
+## Troubleshooting
+
+- **Phones can't connect.** Make sure they're on the same Wi-Fi, not cellular or a guest network. Allow Node.js through the laptop firewall. If the printed address is wrong, the window lists *Other addresses* to try.
+- **No QR code on the TV.** The QR library loads from the internet. Without internet, just type the address shown.
+- **No sound on the TV.** Click the TV page once. Browsers block sound until you interact with the page.
+- **Forgot the PIN.** It's in the server window and in `data/host-pin.txt`.
+
+## Project layout
+
+```
+server.js          HTTP server, live updates (server-sent events), API
+lib/game.js        game rules and state machine
+lib/jarchive.js    J! Archive downloader and parser
+download.js        command-line downloader
+public/            host.html, display.html, play.html, shared common.js / base.css
+games/             downloaded games (sample-practice-game.json included)
+test/run.js        tests: npm test
+```
+
+Jeopardy! is a trademark of Jeopardy Productions, Inc. This is an unofficial fan project for private home use and is not affiliated with or endorsed by Jeopardy Productions or J! Archive.

@@ -193,7 +193,7 @@
   // ---------- render ----------
   function render() {
     const v = state;
-    $('#phaseLabel').textContent = [v.game ? v.game.title : 'No game loaded', v.roundName, PHASES[v.phase]].filter(Boolean).join('  ·  ');
+    $('#phaseLabel').textContent = [v.game ? v.game.title : 'No game loaded', v.round === 'FJ' ? null : v.roundName, PHASES[v.phase]].filter(Boolean).join('  ·  ');
     $('#undoBtn').disabled = !v.canUndo;
     $('#nextRoundBtn').disabled = !v.game || v.phase === 'lobby' || v.phase === 'gameover';
     $('#nextRoundBtn').textContent = v.round === 'DJ' || (v.round === 'J' && !v.rounds.includes('DJ')) ? 'Final Jeopardy! ›' : v.round === 'FJ' ? 'End game ›' : 'Next round ›';
@@ -348,7 +348,7 @@
       html = `<h2>Game over</h2><table class="ftable">${rows}</table>
         <div class="actions" style="margin-top:12px"><button class="big" id="openGames">Pick another game</button><button class="big" id="replayBtn">Back to lobby (reset scores)</button></div>`;
     }
-    keyParts.push(JSON.stringify(v.players.map((p) => [p.name, p.joined])), v.control);
+    keyParts.push(JSON.stringify(v.players.map((p) => [p.name, p.joined])), v.control, v.round, v.game && v.game.file, v.board && v.board.remaining);
     const key = keyParts.join('|');
     if (key === currentKey) return;
     // Keep typed input values across re-renders
