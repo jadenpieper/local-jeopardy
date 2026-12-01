@@ -315,7 +315,7 @@
           ${!c.revealed ? `<button class="big" id="revealBtn">Reveal response<kbd>R</kbd></button>` : ''}
           ${c.revealed ? `<button class="primary big" id="boardBtn">Back to board<kbd>B</kbd></button>` : ''}
         </div>
-        ${!c.revealed && !c.armed && c.buzzer == null && !c.tried.length && !c.dd ? '<p class="note"><button class="link" id="cancelClue">Picked the wrong clue? Put it back</button></p>' : ''}`;
+        ${!c.revealed && (!c.armed || v.settings.easyHost) && c.buzzer == null && !c.tried.length && !c.dd ? '<p class="note"><button class="link" id="cancelClue">Picked the wrong clue? Put it back</button></p>' : ''}`;
       keyParts.push(JSON.stringify(c));
     } else if (v.phase === 'final_category' || v.phase === 'final_clue') {
       const f = v.final;
@@ -506,12 +506,13 @@
         <label>Buzz fairness window (ms). Higher is fairer on slow Wi-Fi but feels less snappy.</label><input id="sCol" type="number" min="0" max="1000" step="10" value="${s.buzzCollectMs}">
         <label>Final Jeopardy! think time (seconds)</label><input id="sFin" type="number" min="5" max="300" value="${s.finalAnswerMs / 1000}">
         <label>Reopen buzzers automatically after a wrong answer</label><input id="sRe" type="checkbox" ${s.autoRearm ? 'checked' : ''} style="width:20px;height:20px">
+        <label><b>Easy Host Mode</b>: buzzers open by themselves as soon as a clue appears, so you don't have to press Open buzzers. Players get extra ring-in time to read the clue (about 2–15 seconds, by clue length). Good for casual play.</label><input id="sEasy" type="checkbox" ${s.easyHost ? 'checked' : ''} style="width:20px;height:20px">
         <label>Casual Final Jeopardy!: everyone plays. Below zero (−$x) may wager up to $x−1, so the best finish is −$1. At $0 you can't wager but still answer. Takes effect when Final Jeopardy! starts.</label><input id="sCasual" type="checkbox" ${s.casualFinal ? 'checked' : ''} style="width:20px;height:20px">
       </div><div class="actions" style="margin-top:16px"><button class="primary" id="sSave">Save</button>
       <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
       $('#sSave').addEventListener('click', () => act('settings', {
         buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
-        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked,
       }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
       $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
     }, { refreshOnState: false });

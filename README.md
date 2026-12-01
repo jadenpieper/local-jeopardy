@@ -41,6 +41,7 @@ A small **Practice Game (sample)** is included, so you can test everything befor
 
 1. The player in control calls a category and value. The host clicks that cell, and the clue appears on the TV.
 2. The host reads the clue aloud, then presses **Space** (*Open buzzers*). The podiums light up and phones turn white.
+   - With **Easy Host Mode** on (in **Settings**), the buzzers open by themselves as soon as the clue appears, so the host never presses *Open buzzers*. Players read the clue themselves, so the ring-in time gets extra reading time based on the clue's length (2–15 seconds). It's off by default.
 3. The first player to ring in gets a gold podium and a 5-second light countdown. Ringing in **before** the buzzers open locks that player out for ¼ second, like the real show.
 4. The host presses **C** (correct) or **X** (incorrect).
    - Correct: they gain the value, take control and the response shows.
@@ -105,7 +106,7 @@ Notes:
 
 ## Settings and options
 
-- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, and casual Final Jeopardy! rules (on by default).
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), and Easy Host Mode (off by default).
 - A player's **Edit** button in the host console can also switch a drawn name back to the typed one.
 - Environment variables:
   - `PORT=8080 npm start` uses a different port.

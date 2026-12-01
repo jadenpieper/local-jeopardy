@@ -117,6 +117,48 @@ test('early buzz locks out briefly; wrong answer re-arms for others', async () =
   assert.strictEqual(g.buzz(0, g.s.clue.armSeq, 5).reason, 'already-tried');
 });
 
+test('Easy Host Mode opens buzzers as soon as a clue appears', async () => {
+  const { g } = newGame();
+  g.start();
+  g.selectClue(0, 0);
+  assert.strictEqual(g.s.clue.armed, false, 'off by default: host opens buzzers');
+  g.toBoard({ markUsed: false });
+
+  g.updateSettings({ easyHost: true });
+  assert.strictEqual(g.settings.easyHost, true);
+  const before = Date.now();
+  g.selectClue(0, 0);
+  const c = g.s.clue;
+  assert.strictEqual(g.s.phase, 'clue');
+  assert.strictEqual(c.armed, true, 'buzzers open without arm()');
+  assert.ok(c.windowEnds - before >= g.settings.buzzWindowMs + 2000, 'ring-in time includes reading time');
+  assert.strictEqual(g.buzz(1, -1, 0).reason, 'early', 'stale arm sequence still rejected');
+  g.buzz(2, c.armSeq, 120);
+  await sleep(40);
+  assert.strictEqual(g.s.clue.buzzer, 2);
+  g.judge(true);
+  assert.strictEqual(g.s.players[2].score, 200);
+
+  g.undo(); g.undo();
+  assert.strictEqual(g.s.phase, 'board', 'one undo step back to the board');
+
+  assert.strictEqual(g.readingTimeMs(''), 2000);
+  assert.strictEqual(g.readingTimeMs('one two three four five six seven eight nine ten'), 4000);
+  assert.strictEqual(g.readingTimeMs('word '.repeat(100)), 15000);
+});
+
+test('Easy Host Mode leaves Daily Doubles to the wager', () => {
+  const { g } = newGame({ easyHost: true });
+  g.start();
+  const J = g.data.rounds.J;
+  let dd = null;
+  J.clues.forEach((col, ci) => col.forEach((cl, ri) => { if (cl && cl.dd && !dd) dd = [ci, ri]; }));
+  assert.ok(dd, 'sample game has a Daily Double');
+  g.selectClue(...dd);
+  assert.strictEqual(g.s.phase, 'dd_wager');
+  assert.strictEqual(g.s.clue.armed, false);
+});
+
 test('buzz window times out', async () => {
   const { g } = newGame({ buzzWindowMs: 1000 });
   g.start();
