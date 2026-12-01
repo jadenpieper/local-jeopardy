@@ -282,6 +282,53 @@ test('serialize / restore round-trips', () => {
   assert.strictEqual(g2.slotForToken(g.s.players[2].token), 2);
 });
 
+// ---------- controllers (public/common.js) ----------
+function loadClient() {
+  const vm = require('vm');
+  const ctx = { window: {}, navigator: {}, console, setInterval: () => 0, performance: { now: () => 0 } };
+  ctx.window.addEventListener = () => {};
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'common.js'), 'utf8'), ctx);
+  const J = ctx.window.J;
+  // Arrays made inside the sandbox have another prototype; copy them so deepStrictEqual compares values.
+  return { ...J, padUnits: (...a) => Array.from(J.padUnits(...a), (u) => ({ ...u })) };
+}
+const fakePad = (index, id, pressedButtons = []) => ({
+  index, id, mapping: 'standard',
+  buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: pressedButtons.includes(i), value: pressedButtons.includes(i) ? 1 : 0 })),
+});
+
+test('joined Joy-Con pair splits into left and right buzzers', () => {
+  const J = loadClient();
+  for (const id of ['Joy-Con (L/R)', 'Nintendo Switch Joy-Con (L/R)', 'Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)', '57e-200e-Joy-Con (L/R)']) {
+    assert.ok(J.isJoyConPair(id), id);
+    const units = J.padUnits([fakePad(0, id)]);
+    assert.deepStrictEqual(units.map((u) => u.key), [`0:${id}#L`, `0:${id}#R`]);
+  }
+  for (const id of ['Joy-Con (L)', 'Joy-Con (R)', 'Pro Controller', 'Xbox Wireless Controller']) {
+    assert.ok(!J.isJoyConPair(id), id);
+    assert.deepStrictEqual(J.padUnits([fakePad(0, id)]).map((u) => u.key), [`0:${id}`], 'single controllers keep their old key');
+  }
+  const pressedHalves = (buttons) => J.padUnits([fakePad(0, 'Joy-Con (L/R)', buttons)]).filter((u) => u.pressed()).map((u) => u.half);
+  assert.deepStrictEqual(pressedHalves([0]), ['R'], 'B/A face button is the right Joy-Con');
+  assert.deepStrictEqual(pressedHalves([3, 9]), ['R']);
+  assert.deepStrictEqual(pressedHalves([12]), ['L'], 'D-pad is the left Joy-Con');
+  assert.deepStrictEqual(pressedHalves([4, 6, 8]), ['L']);
+  assert.deepStrictEqual(pressedHalves([14, 1]), ['L', 'R'], 'both players pressing at once');
+  assert.deepStrictEqual(pressedHalves([]), []);
+});
+
+test('controller split can be forced on or off per controller', () => {
+  const J = loadClient();
+  const pair = fakePad(0, 'Joy-Con (L/R)'), unknown = fakePad(1, 'Wireless Gamepad', [13]);
+  const keys = (splitFor) => J.padUnits([pair, unknown], splitFor).map((u) => u.key);
+  assert.deepStrictEqual(keys(() => undefined), ['0:Joy-Con (L/R)#L', '0:Joy-Con (L/R)#R', '1:Wireless Gamepad']);
+  assert.deepStrictEqual(keys(() => false), ['0:Joy-Con (L/R)', '1:Wireless Gamepad'], 'host turned splitting off');
+  const forced = J.padUnits([pair, unknown], (k) => (k === '1:Wireless Gamepad' ? true : undefined));
+  assert.deepStrictEqual(forced.map((u) => u.key), ['0:Joy-Con (L/R)#L', '0:Joy-Con (L/R)#R', '1:Wireless Gamepad#L', '1:Wireless Gamepad#R'], 'host forced a split on an unrecognised name');
+  assert.deepStrictEqual(forced.filter((u) => u.pressed()).map((u) => u.key), ['1:Wireless Gamepad#L']);
+});
+
 (async () => {
   let failed = 0;
   for (const t of tests) {

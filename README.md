@@ -72,7 +72,9 @@ Each device times its own reaction from the moment *it* saw the buzzers open. Af
 
 You have two options. They work together.
 
-- **Pair to the host laptop** (Bluetooth settings; hold the small sync button on the Joy-Con rail). Each Joy-Con appears as its own controller, so one pair covers two players. In the host console, open **Controllers**, press a button on each Joy-Con to highlight it, and choose who it belongs to. Any button buzzes.
+- **Pair to the host laptop** (Bluetooth settings; hold the small sync button on the Joy-Con rail). One pair covers two players. In the host console, open **Controllers**, press a button on each Joy-Con to highlight it, and choose who it belongs to.
+  - macOS (Safari) and Chrome join a left and right Joy-Con into a single controller. The host console splits that joined pair back into a **Left Joy-Con** buzzer (D-pad, L, ZL, −) and a **Right Joy-Con** buzzer (A, B, X, Y, R, ZR, +), each assignable to its own player. If a joined pair isn't recognised, tick *split into left and right* under that controller. The small SL/SR rail buttons may not register on a joined pair.
+  - A single Joy-Con, or any other controller: any button buzzes.
   - A player with no phone? Click **+ Add player without phone** and give them a Joy-Con.
 - **Pair to the player's own phone.** Any button press on the controller buzzes from that phone's page. This works in Chrome on Android and Safari on iOS 16+. Keep the page open with the screen on.
 

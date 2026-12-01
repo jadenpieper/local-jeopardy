@@ -78,7 +78,19 @@
   };
 
   // ----- gamepads (Joy-Cons and others) -----
+  // macOS/Safari and Chrome join a left + right Joy-Con into ONE gamepad ("Joy-Con (L/R)", "Joy-Con L+R").
+  // To keep one Joy-Con per player, such a pair can be split back into two "halves" by button number
+  // (standard gamepad layout): each half buzzes only for the buttons on that physical Joy-Con.
+  const HALF_BUTTONS = {
+    L: [4, 6, 8, 10, 12, 13, 14, 15, 17], // L, ZL, minus, left stick click, D-pad, capture
+    R: [0, 1, 2, 3, 5, 7, 9, 11, 16],     // B/A/Y/X, R, ZR, plus, right stick click, home
+  };
+  function isJoyConPair(id) {
+    return /joy-?con/i.test(id) && (/\bL\s*[\/+&]\s*R\b/i.test(id) || /product:\s*0*200e\b/i.test(id) || /charging grip/i.test(id));
+  }
+
   function prettyPadName(id) {
+    if (isJoyConPair(id)) return 'Joy-Con pair (L+R)';
     if (/joy-?con.*\(L\)/i.test(id)) return 'Joy-Con (L)';
     if (/joy-?con.*\(R\)/i.test(id)) return 'Joy-Con (R)';
     if (/joy-?con/i.test(id)) return 'Joy-Con';
@@ -86,24 +98,51 @@
     return id.replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Controller';
   }
 
-  function watchGamepads(onPress, onChange = () => {}) {
+  // Turns the browser's gamepads into "units": one per gamepad, or two (left/right half) for a split pair.
+  // splitFor(baseKey, gp) returns true/false to force splitting, or undefined to auto-detect pairs.
+  function padUnits(pads, splitFor) {
+    const units = [];
+    for (const gp of pads) {
+      const baseKey = gp.index + ':' + gp.id;
+      const pair = isJoyConPair(gp.id);
+      const forced = splitFor ? splitFor(baseKey, gp) : undefined;
+      const split = forced === undefined ? pair : !!forced;
+      if (!split) {
+        units.push({ key: baseKey, baseKey, index: gp.index, id: gp.id, half: null, pair, split: false, name: prettyPadName(gp.id),
+          pressed: () => gp.buttons.some((b) => b && (b.pressed || b.value > 0.5)) });
+        continue;
+      }
+      for (const half of ['L', 'R']) {
+        const idx = HALF_BUTTONS[half];
+        units.push({ key: baseKey + '#' + half, baseKey, index: gp.index, id: gp.id, half, pair, split: true,
+          name: half === 'L' ? 'Left Joy-Con' : 'Right Joy-Con',
+          pressed: () => idx.some((i) => { const b = gp.buttons[i]; return b && (b.pressed || b.value > 0.5); }) });
+      }
+    }
+    return units;
+  }
+
+  // onPress(unit, key) fires on each new button press. Options: { split: false } never splits
+  // (phones: any button buzzes anyway), or { splitFor(baseKey, gp) } to decide per controller.
+  function watchGamepads(onPress, onChange = () => {}, opts = {}) {
+    const splitFor = opts.split === false ? () => false : opts.splitFor;
     const prev = {};
-    let lastIds = '';
+    let lastSig = '';
+    const read = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []);
     function poll() {
-      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-      const ids = pads.map((p) => p.index + ':' + p.id).join('|');
-      if (ids !== lastIds) { lastIds = ids; onChange(pads); }
-      for (const gp of pads) {
-        const key = gp.index + ':' + gp.id;
-        const pressed = gp.buttons.some((b) => b.pressed || b.value > 0.5);
-        if (pressed && !prev[key]) onPress(gp, key);
-        prev[key] = pressed;
+      const units = padUnits(read(), splitFor);
+      const sig = units.map((u) => u.key).join('|');
+      if (sig !== lastSig) { lastSig = sig; onChange(units); }
+      for (const u of units) {
+        const pressed = u.pressed();
+        if (pressed && !prev[u.key]) onPress(u, u.key);
+        prev[u.key] = pressed;
       }
     }
     setInterval(poll, 4);
     window.addEventListener('gamepadconnected', poll);
     window.addEventListener('gamepaddisconnected', poll);
-    return { list: () => (navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []) };
+    return { list: () => padUnits(read(), splitFor), poll };
   }
 
   // ----- sounds (synthesized, no files) -----
@@ -184,5 +223,5 @@
     return `<span class="${extraClass}">${esc(p.name || (p.slot != null ? `Player ${p.slot + 1}` : ''))}</span>`;
   }
 
-  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, watchGamepads, prettyPadName, audio, playFx, fitText, toast };
+  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, fitText, toast };
 })();

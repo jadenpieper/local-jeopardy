@@ -104,6 +104,9 @@
   .pad { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel2); border-radius: 8px; margin-bottom: 6px; transition: background .1s; }
   .pad.flash { background: #4a3b0a; }
   .pad .pn { flex: 1; }
+  .padgroup { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 12px 0 6px; }
+  .padgroup .splitopt { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .pad.half { margin-left: 14px; }
   .empty-msg { color: var(--muted); padding: 14px; text-align: center; }
   .shortcuts { color: var(--muted); font-size: 12px; margin-top: 10px; }
 </style>
@@ -161,6 +164,9 @@
   let state = null, conn = null;
   let padAssign = {};
   try { padAssign = JSON.parse(localStorage.getItem(PAD_KEY) || '{}'); } catch {}
+  const SPLIT_KEY = 'jeopardy.host.padSplit';
+  let padSplit = {}; // baseKey -> true/false (host's choice); missing = auto-detect Joy-Con pairs
+  try { padSplit = JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}'); } catch {}
   let localGames = [], seasonCache = null, seasonGames = {}, modal = null;
 
   const host = (action, body = {}) => api('/api/host/' + action, body, { 'X-Host-Pin': pin });
@@ -447,22 +453,39 @@
     if (slot == null || !state) return;
     const payload = J.armTracker.payload(state);
     host('buzz', { slot, ...payload }).catch(() => {});
-  }, () => { if (modal && modal.kind === 'pads') modal.refresh(true); });
+  }, () => { if (modal && modal.kind === 'pads') modal.refresh(true); }, { splitFor: (baseKey) => padSplit[baseKey] });
 
-  function savePads() { try { localStorage.setItem(PAD_KEY, JSON.stringify(padAssign)); } catch {} }
+  function savePads() { try { localStorage.setItem(PAD_KEY, JSON.stringify(padAssign)); localStorage.setItem(SPLIT_KEY, JSON.stringify(padSplit)); } catch {} }
 
   function openPadsModal() {
     showModal('pads', 'Controllers on this laptop', (body) => {
       const list = pads.list();
       const joined = state.players.filter((p) => p.joined);
-      let html = `<p class="note" style="margin-top:0">Pair Joy-Cons to this laptop over Bluetooth (hold the small sync button on the rail until the lights run). Each Joy-Con shows up separately, so one pair covers two players. Press any button on a controller to highlight it here, then pick who it belongs to. Players with a phone can also pair a Joy-Con to their phone instead.</p>`;
+      let html = `<p class="note" style="margin-top:0">Pair Joy-Cons to this laptop over Bluetooth (hold the small sync button on the rail until the lights run). Press any button on a controller to highlight it here, then pick who it belongs to. A Mac (and Chrome) joins a left and right Joy-Con into one controller; it is split back into a <b>Left</b> and <b>Right</b> buzzer automatically, so one pair still covers two players. If a joined pair isn't split, tick <i>split into left and right</i>. Players with a phone can also pair a Joy-Con to their phone instead.</p>`;
       if (!list.length) html += `<div class="empty-msg">No controllers detected yet. Pair one, then press any button on it. Browsers only list a controller after a button press.</div>`;
-      for (const gp of list) {
-        const key = gp.index + ':' + gp.id;
+      let lastBase = null;
+      for (const u of list) {
+        const key = u.key;
+        if (u.baseKey !== lastBase) {
+          lastBase = u.baseKey;
+          // One header per physical gamepad, with the option to split a joined Joy-Con pair into two buzzers.
+          html += `<div class="padgroup"><span><b>${esc(J.prettyPadName(u.id))}</b> <span class="note">#${u.index}</span></span>
+            <label class="note splitopt"><input type="checkbox" data-split="${esc(u.baseKey)}" ${u.split ? 'checked' : ''}> Two Joy-Cons joined: split into left and right</label></div>`;
+        }
         const opts = `<option value="">Not assigned</option>` + joined.map((p) => `<option value="${p.slot}" ${padAssign[key] === p.slot ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-        html += `<div class="pad${padFlash === key ? ' flash' : ''}" data-key="${esc(key)}"><div class="pn"><b>${esc(J.prettyPadName(gp.id))}</b> <span class="note">#${gp.index}</span></div><select data-pad="${esc(key)}">${opts}</select></div>`;
+        html += `<div class="pad${u.split ? ' half' : ''}${padFlash === key ? ' flash' : ''}" data-key="${esc(key)}"><div class="pn"><b>${esc(u.split ? u.name : 'Any button')}</b>${u.split ? ` <span class="note">${u.half === 'L' ? 'D-pad, L, ZL, −' : 'A, B, X, Y, R, ZR, +'}</span>` : ''}</div><select data-pad="${esc(key)}">${opts}</select></div>`;
       }
+      if (list.some((u) => u.split)) html += `<p class="note">On a split pair, use the main buttons. The small SL/SR rail buttons may not register.</p>`;
       body.innerHTML = html;
+      body.querySelectorAll('[data-split]').forEach((cb) => cb.addEventListener('change', () => {
+        const base = cb.dataset.split;
+        padSplit[base] = cb.checked;
+        // Assignments made for the old layout no longer apply to this controller.
+        for (const k of Object.keys(padAssign)) if (k === base || k.startsWith(base + '#')) delete padAssign[k];
+        savePads();
+        renderPlayers();
+        modal.refresh(true);
+      }));
       body.querySelectorAll('[data-pad]').forEach((sel) => sel.addEventListener('change', () => {
         if (sel.value === '') delete padAssign[sel.dataset.pad]; else padAssign[sel.dataset.pad] = +sel.value;
         savePads();

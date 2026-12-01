@@ -288,7 +288,7 @@
   }
 
   // Gamepad / Joy-Con paired to this phone: any button buzzes
-  J.watchGamepads(() => { buzz(); });
+  J.watchGamepads(() => { buzz(); }, undefined, { split: false });
   // Keyboard (handy for testing on a laptop)
   document.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); buzz(); }
