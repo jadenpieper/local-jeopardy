@@ -3,3 +3,7 @@ data/
 games/*
 !games/sample-practice-game.json
 .DS_Store
+
+# Your own sound files (see sounds/README.md)
+sounds/*
+!sounds/README.md

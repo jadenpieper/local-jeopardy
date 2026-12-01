@@ -364,13 +364,20 @@
   const answerWindow = () => durations.answer || 5000;
   requestAnimationFrame(tick);
 
+  J.loadCustomSounds().then((names) => { if (names.length) console.log('Using your sound files:', names.join(', ')); });
+
   J.connect({ role: 'display' }, (v) => {
     state = v;
     document.body.classList.remove('offline');
     if (v.clue) { remember('window', v.clue.windowEnds); remember('answer', v.clue.answerEnds); }
     if (v.final) remember('final', v.final.answerEnds);
     if (lastFx === null) lastFx = v.fx.seq;
-    else if (v.fx.seq > lastFx) { lastFx = v.fx.seq; playFx(v.fx.type); }
+    else if (v.fx.seq > lastFx) {
+      lastFx = v.fx.seq;
+      playFx(v.fx.type, { durationMs: v.final && v.final.answerEnds ? remaining(v.final.answerEnds) : 30000 });
+    }
+    // Think music only plays while Final Jeopardy! responses are open (stops if the host closes them early).
+    if (v.phase !== 'final_clue') J.stopFx('think');
     render(v);
   }, (ok) => document.body.classList.toggle('offline', !ok));
 

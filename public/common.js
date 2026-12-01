@@ -145,7 +145,9 @@
     return { list: () => padUnits(read(), splitFor), poll };
   }
 
-  // ----- sounds (synthesized, no files) -----
+  // ----- sounds -----
+  // Built-in sounds are synthesized. Your own sound files in the project's sounds/ folder replace them
+  // (see sounds/README.md): e.g. sounds/daily-double.mp3 for Daily Doubles, sounds/think.mp3 for Final Jeopardy!
   let ctx = null;
   function audio() {
     if (!ctx) {
@@ -156,7 +158,7 @@
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
-  function tone(freq, start, dur, type = 'sine', gain = 0.2, endFreq) {
+  function tone(freq, start, dur, type = 'sine', gain = 0.2, endFreq, dest) {
     const a = audio();
     if (!a) return;
     const t0 = a.currentTime + start;
@@ -168,10 +170,49 @@
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g).connect(a.destination);
+    o.connect(g).connect(dest || a.destination);
     o.start(t0);
     o.stop(t0 + dur + 0.05);
   }
+
+  // A bus for a long sound, so it can be faded out and stopped early.
+  function bus() {
+    const a = audio();
+    const g = a.createGain();
+    g.connect(a.destination);
+    return {
+      node: g,
+      stop() {
+        try {
+          g.gain.setTargetAtTime(0.0001, a.currentTime, 0.08);
+          setTimeout(() => { try { g.disconnect(); } catch {} }, 600);
+        } catch {}
+      },
+    };
+  }
+
+  // Original "thinking" music for Final Jeopardy!: a clock tick over a simple I-vi-IV-V chord loop,
+  // getting more urgent in the last five seconds. Runs for durationMs, or until stopped.
+  function thinkingMusic(durationMs) {
+    const a = audio();
+    if (!a) return null;
+    const b = bus();
+    const beats = Math.max(4, Math.floor((durationMs || 30000) / 500));
+    const chords = [[261.6, 329.6, 392.0], [220.0, 261.6, 329.6], [174.6, 220.0, 261.6], [196.0, 246.9, 293.7]];
+    for (let i = 0; i < beats; i++) {
+      const t = i * 0.5;
+      const late = beats - i <= 10;
+      tone(i % 2 ? 1100 : 1500, t, 0.05, 'sine', late ? 0.11 : 0.07, null, b.node); // tick-tock
+      if (late) tone(i % 2 ? 1650 : 2200, t + 0.25, 0.04, 'sine', 0.05, null, b.node); // double time near the end
+      if (i % 4 === 0) {
+        const ch = chords[(i / 4) % chords.length];
+        ch.forEach((f) => tone(f, t, 1.9, 'triangle', 0.035, null, b.node));
+        tone(ch[0] / 2, t, 1.9, 'sine', 0.06, null, b.node);
+      }
+    }
+    return b;
+  }
+
   const sounds = {
     buzz() { tone(1046, 0, 0.12, 'square', 0.12); tone(1318, 0.1, 0.22, 'square', 0.12); },
     timeup() { for (let i = 0; i < 3; i++) tone(330, i * 0.22, 0.18, 'square', 0.15); },
@@ -180,11 +221,56 @@
     wrong() { tone(160, 0, 0.35, 'sawtooth', 0.12); },
     round() { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.07, 0.2, 'triangle', 0.12)); },
     final() { [392, 523, 659].forEach((f, i) => tone(f, i * 0.18, 0.5, 'triangle', 0.14)); },
-    think() { tone(660, 0, 0.25, 'sine', 0.12); },
+    think(opts) { return thinkingMusic(opts.durationMs); },
     end() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.1, 0.4, 'triangle', 0.12)); },
     clue() {},
   };
-  function playFx(type) { try { (sounds[type] || (() => {}))(); } catch {} }
+
+  // Sound type -> file name in sounds/ (without extension).
+  const SOUND_FILES = { dd: 'daily-double', think: 'think', buzz: 'buzz', timeup: 'timeup', correct: 'correct', wrong: 'wrong', round: 'round', final: 'final', end: 'end', clue: 'clue' };
+  const custom = {};   // file name -> AudioBuffer
+  const playing = {};  // sound type -> handle with stop()
+
+  async function loadCustomSounds() {
+    try {
+      const r = await fetch('/sounds', { cache: 'no-store' });
+      if (!r.ok) return [];
+      const { files } = await r.json();
+      const a = audio();
+      if (!a) return [];
+      await Promise.all(Object.entries(files || {}).map(async ([name, url]) => {
+        try {
+          const buf = await (await fetch(url)).arrayBuffer();
+          custom[name] = await new Promise((res, rej) => a.decodeAudioData(buf, res, rej));
+        } catch (e) { console.warn('Could not load sound', url, e); }
+      }));
+      return Object.keys(custom);
+    } catch { return []; }
+  }
+
+  function playBuffer(buffer) {
+    const a = audio();
+    const b = bus();
+    const src = a.createBufferSource();
+    src.buffer = buffer;
+    src.connect(b.node);
+    src.start();
+    return { stop() { b.stop(); setTimeout(() => { try { src.stop(); } catch {} }, 500); } };
+  }
+
+  /** Play a sound effect. opts.durationMs: how long the Final Jeopardy! think music should run. */
+  function playFx(type, opts = {}) {
+    try {
+      stopFx(type);
+      const file = custom[SOUND_FILES[type]];
+      const handle = file ? playBuffer(file) : (sounds[type] || (() => null))(opts);
+      if (handle && handle.stop) playing[type] = handle;
+    } catch {}
+  }
+  function stopFx(type) {
+    const h = playing[type];
+    if (h) { delete playing[type]; try { h.stop(); } catch {} }
+  }
 
   // ----- misc -----
   function fitText(el, maxPx, minPx) {
@@ -231,5 +317,5 @@
     return `<span class="drawn ${extraClass}" role="img" aria-label="Drawn response" style="aspect-ratio:${(d.w / d.h).toFixed(3)};-webkit-mask-image:url('${url}');mask-image:url('${url}')"></span>`;
   }
 
-  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, drawingHtml, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, fitText, toast };
+  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, drawingHtml, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, stopFx, loadCustomSounds, fitText, toast };
 })();

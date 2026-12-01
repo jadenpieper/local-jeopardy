@@ -26,6 +26,8 @@ const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const GAMES_DIR = path.join(ROOT, 'games');
 const DATA_DIR = path.join(ROOT, 'data');
+const SOUNDS_DIR = path.join(ROOT, 'sounds'); // your own sound files (see sounds/README.md)
+const SOUND_TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 fs.mkdirSync(GAMES_DIR, { recursive: true });
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -293,6 +295,29 @@ function serveFinalDrawing(res, slot, url) {
   res.end(buf);
 }
 
+// Lists the sound files in sounds/ as { name: url }, e.g. { 'daily-double': '/sounds/daily-double.mp3' }.
+function listSounds(res) {
+  fs.readdir(SOUNDS_DIR, (err, names) => {
+    const files = {};
+    for (const n of err ? [] : names.sort()) {
+      const ext = path.extname(n).toLowerCase();
+      const base = path.basename(n, path.extname(n)).toLowerCase();
+      if (SOUND_TYPES[ext] && /^[\w-]+$/.test(base) && !files[base]) files[base] = '/sounds/' + encodeURIComponent(n);
+    }
+    json(res, 200, { files });
+  });
+}
+
+function serveSound(res, name) {
+  const ext = path.extname(name).toLowerCase();
+  if (!SOUND_TYPES[ext] || !/^[\w-]+\.[a-z0-9]+$/i.test(name)) { res.writeHead(404); return res.end(); }
+  fs.readFile(path.join(SOUNDS_DIR, name), (err, buf) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': SOUND_TYPES[ext], 'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+}
+
 function handleEvents(req, res, url) {
   const role = url.searchParams.get('role');
   if (!['host', 'display', 'player'].includes(role)) { res.writeHead(400); return res.end(); }
@@ -322,6 +347,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     const sigM = url.pathname.match(/^\/sig\/(\d+)$/);
     if (sigM) return serveSig(res, Number(sigM[1]));
+    if (url.pathname === '/sounds') return listSounds(res);
+    const sndM = url.pathname.match(/^\/sounds\/([^/]+)$/);
+    if (sndM) return serveSound(res, decodeURIComponent(sndM[1]));
     const fdM = url.pathname.match(/^\/final-drawing\/(\d+)$/);
     if (fdM) return serveFinalDrawing(res, Number(fdM[1]), url);
     if (PAGES[url.pathname]) return serveStatic(res, PAGES[url.pathname]);
