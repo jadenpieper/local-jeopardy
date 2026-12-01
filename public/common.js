@@ -222,12 +222,16 @@
     round() { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.07, 0.2, 'triangle', 0.12)); },
     final() { [392, 523, 659].forEach((f, i) => tone(f, i * 0.18, 0.5, 'triangle', 0.14)); },
     think(opts) { return thinkingMusic(opts.durationMs); },
+    intro() { sounds.round(); }, // only used if the TV page was opened before the intro file was added
     end() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, i * 0.1, 0.4, 'triangle', 0.12)); },
     clue() {},
   };
 
-  // Sound type -> file name in sounds/ (without extension).
-  const SOUND_FILES = { dd: 'daily-double', think: 'think', buzz: 'buzz', timeup: 'timeup', correct: 'correct', wrong: 'wrong', round: 'round', final: 'final', end: 'end', clue: 'clue' };
+  // Sound type -> file names in sounds/ (without extension), first match wins.
+  const SOUND_FILES = {
+    dd: ['daily-double'], think: ['think'], intro: ['intro'], buzz: ['buzz'], timeup: ['time-up', 'timeup'],
+    correct: ['correct'], wrong: ['wrong'], round: ['round'], final: ['final'], end: ['end'], clue: ['clue'],
+  };
   const custom = {};   // file name -> AudioBuffer
   const playing = {};  // sound type -> handle with stop()
 
@@ -262,7 +266,8 @@
   function playFx(type, opts = {}) {
     try {
       stopFx(type);
-      const file = custom[SOUND_FILES[type]];
+      const name = (SOUND_FILES[type] || []).find((n) => custom[n]);
+      const file = name && custom[name];
       const handle = file ? playBuffer(file) : (sounds[type] || (() => null))(opts);
       if (handle && handle.stop) playing[type] = handle;
     } catch {}

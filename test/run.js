@@ -174,6 +174,57 @@ test('buzz window times out', async () => {
   assert.strictEqual(g.s.clue.revealed, true);
 });
 
+test('time-up sounds when the player who rang in runs out of time; correct sounds on a right answer', async () => {
+  const { g } = newGame({ answerWindowMs: 60 });
+  g.start();
+  g.selectClue(0, 0);
+  g.arm();
+  g.buzz(1, g.s.clue.armSeq, 100);
+  await sleep(40);
+  assert.strictEqual(g.s.clue.buzzer, 1);
+  assert.strictEqual(g.s.fx.type, 'buzz');
+  await sleep(80);
+  assert.strictEqual(g.s.clue.answerTimeUp, true);
+  assert.strictEqual(g.s.fx.type, 'timeup');
+  assert.strictEqual(g.s.clue.buzzer, 1, 'host still judges');
+  g.judge(true);
+  assert.strictEqual(g.s.fx.type, 'correct');
+
+  // Judged in time: no time-up afterwards
+  g.toBoard();
+  g.selectClue(0, 1);
+  g.arm();
+  g.buzz(2, g.s.clue.armSeq, 100);
+  await sleep(40);
+  g.judge(true);
+  await sleep(80);
+  assert.strictEqual(g.s.fx.type, 'correct');
+  assert.ok(!g.s.clue.answerTimeUp);
+});
+
+test('intro music plays at the start only when there is an intro file, and the host can skip it', () => {
+  const a = newGame().g;
+  a.start();
+  assert.strictEqual(a.view('display').intro, false, 'no intro file: no intro');
+  assert.strictEqual(a.s.fx.type, 'round');
+
+  const { g } = newGame();
+  g.introAvailable = () => true;
+  g.start();
+  assert.strictEqual(g.s.fx.type, 'intro');
+  assert.strictEqual(g.view('display').intro, true);
+  assert.strictEqual(g.view('host').intro, true);
+  g.skipIntro();
+  assert.strictEqual(g.view('display').intro, false);
+  g.skipIntro(); // harmless twice
+
+  const { g: h } = newGame();
+  h.introAvailable = () => true;
+  h.start();
+  h.selectClue(0, 0);
+  assert.strictEqual(h.s.intro, false, 'picking the first clue ends the intro');
+});
+
 test('daily double wager limits and scoring', () => {
   const { g } = newGame();
   g.start();

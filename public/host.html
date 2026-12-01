@@ -85,6 +85,7 @@
   .ftable td, .ftable th { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
   .ftable th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
   .ftable .ans { font-family: var(--font-clue); font-weight: 700; }
+  .intro-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   .ftable .fjdraw { height: 64px; max-width: 260px; }
 
   /* modal */
@@ -285,7 +286,8 @@
         <button class="primary big" id="startBtn" ${v.game ? '' : 'disabled'}>Start game</button></div>`;
     } else if (v.phase === 'board') {
       const done = v.board && v.board.remaining === 0;
-      html = `<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${nameH(v.control)}</b> is in control and picks the next clue.` : 'Pick who is in control in the player list (radio button).'}</p>
+      keyParts.push(v.intro);
+      html = `${v.intro ? '<div class="status open intro-bar"><span>♪ Intro music is playing on the TV</span><button id="skipIntro">Skip intro</button></div>' : ''}<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${nameH(v.control)}</b> is in control and picks the next clue.` : 'Pick who is in control in the player list (radio button).'}</p>
         ${done ? `<div class="actions"><button class="primary big" id="nextBig">${v.round === 'DJ' || !v.rounds.includes('DJ') ? 'Go to Final Jeopardy!' : 'Start Double Jeopardy!'}</button></div>` : '<p class="note">Click a value on the board to show that clue on the TV.</p>'}`;
     } else if (v.phase === 'dd_wager') {
       const c = v.clue;
@@ -304,7 +306,7 @@
       const c = v.clue;
       let status, cls = '';
       if (c.revealed) status = c.result ? `${nameH(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
-      else if (c.buzzer != null) { status = `${nameH(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}`; cls = 'in'; }
+      else if (c.buzzer != null) { status = `${nameH(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}${c.answerTimeUp ? ' · time\'s up! Judge them.' : ''}`; cls = 'in'; }
       else if (c.armed) { status = 'Buzzers OPEN'; cls = 'open'; }
       else if (c.timeUp) status = "Time's up. Nobody rang in.";
       else status = c.tried.length ? 'Buzzers closed' : 'Read the clue, then open the buzzers.';
@@ -390,6 +392,7 @@
     on('revealBtn', () => actQuiet('reveal'));
     on('boardBtn', () => actQuiet('board'));
     on('cancelClue', () => actQuiet('board', { markUsed: false }));
+    on('skipIntro', () => actQuiet('skipIntro'));
     on('fjShowBtn', () => actQuiet('finalShowClue'));
     on('fjLockBtn', () => actQuiet('finalLock'));
     on('fjRespBtn', () => actQuiet('finalShowResponse'));

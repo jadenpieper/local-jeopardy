@@ -184,6 +184,7 @@ async function hostAction(action, b) {
       return {};
     }
     case 'start': game.start(); return {};
+    case 'skipIntro': game.skipIntro(); return {};
     case 'newGame': game.newGame(); return {};
     case 'select': game.selectClue(b.col, b.row); return {};
     case 'arm': game.arm(); return {};
@@ -294,6 +295,12 @@ function serveFinalDrawing(res, slot, url) {
   res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=31536000, immutable' });
   res.end(buf);
 }
+
+// The game only plays intro music (and offers Skip intro) when there's a sounds/intro file.
+game.introAvailable = () => {
+  try { return fs.readdirSync(SOUNDS_DIR).some((n) => path.basename(n, path.extname(n)).toLowerCase() === 'intro' && SOUND_TYPES[path.extname(n).toLowerCase()]); }
+  catch { return false; }
+};
 
 // Lists the sound files in sounds/ as { name: url }, e.g. { 'daily-double': '/sounds/daily-double.mp3' }.
 function listSounds(res) {

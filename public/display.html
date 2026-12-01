@@ -378,6 +378,8 @@
     }
     // Think music only plays while Final Jeopardy! responses are open (stops if the host closes them early).
     if (v.phase !== 'final_clue') J.stopFx('think');
+    // Intro music stops when the host skips it, picks the first clue, or undoes the start.
+    if (!v.intro) J.stopFx('intro');
     render(v);
   }, (ok) => document.body.classList.toggle('offline', !ok));
 
