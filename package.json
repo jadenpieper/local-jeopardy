@@ -1,0 +1,16 @@
+{
+  "name": "local-jeopardy",
+  "version": "1.0.0",
+  "description": "Local-network Jeopardy! for a host, a TV display and phone buzzers (with optional Joy-Cons). Games come from J! Archive.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "download": "node download.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

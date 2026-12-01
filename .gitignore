@@ -1,0 +1,5 @@
+node_modules/
+data/
+games/*
+!games/sample-practice-game.json
+.DS_Store
