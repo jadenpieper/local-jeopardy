@@ -266,6 +266,7 @@ async function handleApi(req, res, url) {
       case 'buzz': return json(res, 200, game.buzz(slot, b.armSeq, b.reaction));
       case 'wager': game.submitWager(slot, b.amount); return json(res, 200, { ok: true });
       case 'final-answer': game.submitFinalAnswer(slot, b.text); return json(res, 200, { ok: true });
+      case 'final-drawing': game.submitFinalDrawing(slot, b.drawing || null); return json(res, 200, { ok: true });
       case 'rename': game.rename(slot, b.name); return json(res, 200, { ok: true });
       case 'profile': game.join(b.name, b.token, b.sig === undefined ? undefined : b.sig); return json(res, 200, { ok: true });
       case 'leave': game.kick(slot); return json(res, 200, { ok: true });
@@ -280,6 +281,15 @@ function serveSig(res, slot) {
   if (!sig || !game.s.players[slot]?.token) { res.writeHead(404); return res.end(); }
   const buf = Buffer.from(sig.data.slice(sig.data.indexOf(',') + 1), 'base64');
   res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
+  res.end(buf);
+}
+
+// Drawn Final Jeopardy! responses: the host (with its PIN) sees them live; the TV and phones only once shown.
+function serveFinalDrawing(res, slot, url) {
+  const d = game.finalDrawingFor(slot, url.searchParams.get('pin') === HOST_PIN);
+  if (!d) { res.writeHead(404); return res.end(); }
+  const buf = Buffer.from(d.data.slice(d.data.indexOf(',') + 1), 'base64');
+  res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=31536000, immutable' });
   res.end(buf);
 }
 
@@ -312,6 +322,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     const sigM = url.pathname.match(/^\/sig\/(\d+)$/);
     if (sigM) return serveSig(res, Number(sigM[1]));
+    const fdM = url.pathname.match(/^\/final-drawing\/(\d+)$/);
+    if (fdM) return serveFinalDrawing(res, Number(fdM[1]), url);
     if (PAGES[url.pathname]) return serveStatic(res, PAGES[url.pathname]);
     if (req.method === 'GET' && /^\/[\w\-]+\.(js|css|png|svg|ico|webmanifest)$/.test(url.pathname)) return serveStatic(res, url.pathname.slice(1));
     res.writeHead(404, { 'Content-Type': 'text/plain' });

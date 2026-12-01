@@ -64,6 +64,9 @@
   .pad-wrap::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 26%; border-bottom: 2px solid rgba(255,255,255,.18); pointer-events: none; }
   .pad-wrap .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8e98d8; font-weight: 700; pointer-events: none; font-size: 18px; }
   #pad { display: block; width: 100%; height: min(34vh, 260px); touch-action: none; }
+  #fjPad { display: block; width: 100%; height: min(38vh, 320px); touch-action: none; }
+  .pad-wrap.fj::after { display: none; }
+  .pad-wrap.fj { margin: 10px 0 8px; }
   .pad-tools { display: flex; gap: 8px; }
   .pad-tools button { flex: 1; border: none; border-radius: 10px; padding: 10px; background: #26348f; color: #fff; font-weight: 700; }
   .small-input { width: 100%; font-size: 17px; padding: 12px; border-radius: 10px; border: 2px solid #2b3a9e; background: #fff; color: var(--ink); }
@@ -105,11 +108,11 @@
   let state = null, conn = null, lastMainKey = '', earlyUntil = 0, buzzPending = false;
   let finalDraft = '', finalSendTimer = null, wagerSentFor = null;
 
-  // ---------- name pad (draw your name) ----------
-  const pad = (() => {
-    const canvas = $('#pad');
+  // ---------- drawing pads (name, and Final Jeopardy! responses) ----------
+  // store.strokes survives the pad being re-created when the screen re-renders.
+  function makePad({ canvas, hint, store, onStroke = () => {} }) {
     const ctx = canvas.getContext('2d');
-    let strokes = [], current = null, dpr = 1;
+    let current = null, dpr = 1;
     const WIDTH = 7;
     function resize() {
       dpr = window.devicePixelRatio || 1;
@@ -135,15 +138,15 @@
     }
     function redraw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const s of strokes) drawStroke(ctx, s);
-      $('#padHint').classList.toggle('hidden', strokes.length > 0);
+      for (const st of store.strokes) drawStroke(ctx, st);
+      if (hint) hint.classList.toggle('hidden', store.strokes.length > 0);
     }
     const pt = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       current = [pt(e)];
-      strokes.push(current);
+      store.strokes.push(current);
       redraw();
     });
     canvas.addEventListener('pointermove', (e) => {
@@ -152,36 +155,51 @@
       for (const ev of evs) current.push(pt(ev));
       redraw();
     });
-    const end = () => { current = null; };
+    const end = () => { if (current) { current = null; onStroke(); } };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
-    $('#padUndo').addEventListener('click', () => { strokes.pop(); redraw(); });
-    $('#padClear').addEventListener('click', () => { strokes = []; redraw(); });
-    window.addEventListener('resize', resize);
     return {
       resize,
-      clear() { strokes = []; redraw(); },
-      isEmpty: () => strokes.length === 0,
-      // Crop to the ink, scale to at most 180px tall, and return a transparent PNG.
-      export() {
-        if (!strokes.length) return null;
+      undo() { store.strokes.pop(); redraw(); onStroke(); },
+      clear() { store.strokes = []; redraw(); onStroke(); },
+      isEmpty: () => store.strokes.length === 0,
+      // Crop to the ink, scale to fit maxH x maxW, and return a transparent PNG.
+      // inkFactor thickens the ink relative to the drawing's height so it stays bold when shown small.
+      export({ maxH = 180, maxW = 900, inkFactor = 0.085 } = {}) {
+        if (!store.strokes.length) return null;
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const s of strokes) for (const p of s) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
-        // Thicken the ink relative to the drawing's size so it stays bold when shown small on the TV podiums.
-        const inkW = Math.max(WIDTH, (maxY - minY) * 0.085);
+        for (const st of store.strokes) for (const p of st) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
+        const inkW = Math.max(WIDTH, (maxY - minY) * inkFactor);
         const padPx = inkW;
         minX -= padPx; minY -= padPx; maxX += padPx; maxY += padPx;
         const w = maxX - minX, h = maxY - minY;
-        const scale = Math.min(180 / h, 900 / w, 3);
+        const scale = Math.min(maxH / h, maxW / w, 3);
         const out = document.createElement('canvas');
         out.width = Math.max(1, Math.round(w * scale));
         out.height = Math.max(1, Math.round(h * scale));
         const c = out.getContext('2d');
-        for (const s of strokes) drawStroke(c, s, scale, minX, minY, inkW);
+        for (const st of store.strokes) drawStroke(c, st, scale, minX, minY, inkW);
         return { data: out.toDataURL('image/png'), w: out.width, h: out.height };
       },
     };
-  })();
+  }
+
+  const pad = makePad({ canvas: $('#pad'), hint: $('#padHint'), store: { strokes: [] } });
+  $('#padUndo').addEventListener('click', () => pad.undo());
+  $('#padClear').addEventListener('click', () => pad.clear());
+
+  // Final Jeopardy! drawing: strokes kept here so a re-render doesn't wipe them.
+  const finalInk = { strokes: [] };
+  let finalPad = null, finalInkFor = '', finalDrawTimer = null;
+  function sendFinalDrawing() {
+    clearTimeout(finalDrawTimer);
+    finalDrawTimer = setTimeout(() => {
+      if (!finalPad) return;
+      const drawing = finalPad.export({ maxH: 420, maxW: 1100, inkFactor: 0.035 });
+      api('/api/player/final-drawing', { token, drawing }).catch((e) => toast(e.message, 'error'));
+    }, 250);
+  }
+  window.addEventListener('resize', () => { pad.resize(); if (finalPad) finalPad.resize(); });
 
   let joinMode = 'type', editing = false;
   function setMode(m) {
@@ -362,10 +380,21 @@
         key = 'fjc-out';
         html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="clue">${esc(f.text)}</p></div>`;
       } else {
-        key = 'fjc';
-        html = `<div class="clock" id="clock"></div><div class="panel"><p class="cat">${esc(f.category)}</p><p class="clue">${esc(f.text)}</p>
-          <textarea id="answer" class="big-input" maxlength="200" placeholder="What is…" autocapitalize="sentences">${esc(finalDraft)}</textarea>
-          <p style="font-size:13px">Your response saves as you type. Whatever is here when time runs out counts.</p></div>`;
+        if (f.draw) {
+          // A new Final Jeopardy! starts with a blank pad.
+          const fjId = `${f.category}|${f.text}`;
+          if (finalInkFor !== fjId) { finalInkFor = fjId; finalInk.strokes = []; }
+          key = 'fjc-draw';
+          html = `<div class="clock" id="clock"></div><div class="panel"><p class="cat">${esc(f.category)}</p><p class="clue">${esc(f.text)}</p>
+            <div class="pad-wrap fj"><canvas id="fjPad"></canvas><div class="hint" id="fjHint">Draw your response here</div></div>
+            <div class="pad-tools"><button id="fjUndo">Undo stroke</button><button id="fjClear">Clear</button></div>
+            <p style="font-size:13px">Write it with your finger. It saves as you draw, and whatever is here when time runs out counts.</p></div>`;
+        } else {
+          key = 'fjc';
+          html = `<div class="clock" id="clock"></div><div class="panel"><p class="cat">${esc(f.category)}</p><p class="clue">${esc(f.text)}</p>
+            <textarea id="answer" class="big-input" maxlength="200" placeholder="What is…" autocapitalize="sentences">${esc(finalDraft)}</textarea>
+            <p style="font-size:13px">Your response saves as you type. Whatever is here when time runs out counts.</p></div>`;
+        }
       }
     } else if (v.phase === 'final_judging' || v.phase === 'gameover') {
       const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score)
@@ -414,6 +443,13 @@
         toast('Wager locked in', 'ok');
       } catch (e) { toast(e.message, 'error'); }
     });
+    const fjCanvas = $('#fjPad');
+    finalPad = fjCanvas ? makePad({ canvas: fjCanvas, hint: $('#fjHint'), store: finalInk, onStroke: sendFinalDrawing }) : null;
+    if (finalPad) {
+      requestAnimationFrame(finalPad.resize);
+      $('#fjUndo').addEventListener('click', () => finalPad.undo());
+      $('#fjClear').addEventListener('click', () => finalPad.clear());
+    }
     const ans = $('#answer');
     if (ans) ans.addEventListener('input', () => {
       finalDraft = ans.value;

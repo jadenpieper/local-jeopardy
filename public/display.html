@@ -75,6 +75,8 @@
   .spot .who { font-size: 4.2vh; text-transform: uppercase; letter-spacing: .05em; }
   .spot .ans { margin-top: 1.4vh; font-family: var(--font-clue); font-weight: 700; font-size: 6vh; text-transform: uppercase; text-shadow: .3vh .3vh 0 #000; }
   .spot .ans.blank { opacity: .5; font-style: italic; }
+  .spot .drawn-ans { filter: drop-shadow(.3vh .3vh 0 #000); }
+  .spot .drawn-ans .fjdraw { height: 34vh; max-width: 80vw; }
   .spot .wag { margin-top: 1.6vh; font-size: 4vh; color: var(--gold); }
   .spot .verdict { display: inline-block; margin-left: 1vw; padding: .2vh 1.2vw; border-radius: .8vh; font-size: 3vh; vertical-align: middle; }
   .verdict.ok { background: var(--green); color: #04220f; }
@@ -239,9 +241,11 @@
     const s = f.spotlight;
     if (s != null && f.answers[s] !== undefined) {
       const ans = (f.answers[s] || '').trim();
+      const drawn = f.drawings && f.drawings[s];
       const judged = f.judged[s];
       html += `<div class="spot"><div class="who">${pname(s)}</div>
-        <div class="ans${ans ? '' : ' blank'}">${ans ? esc(ans) : 'No response'}</div>
+        ${drawn ? `<div class="ans drawn-ans">${J.drawingHtml(s, drawn, null, 'fjdraw')}</div>`
+          : `<div class="ans${ans ? '' : ' blank'}">${ans ? esc(ans) : 'No response'}</div>`}
         ${judged !== undefined ? `<div class="wag">Wager: ${money(f.wagers[s] || 0)}<span class="verdict ${judged ? 'ok' : 'no'}">${judged ? 'Correct' : 'Incorrect'}</span></div>` : ''}
       </div>`;
     } else {

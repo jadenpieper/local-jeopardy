@@ -27,3 +27,5 @@ input, select, textarea { font: inherit; }
 .toast.error { background: #8f1d1d; }
 .toast.ok { background: #145c37; }
 .toast.out { opacity: 0; transform: translateY(8px); }
+.drawn { display: inline-block; max-width: 100%; vertical-align: middle; background-color: currentColor;
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }

@@ -223,5 +223,13 @@
     return `<span class="${extraClass}">${esc(p.name || (p.slot != null ? `Player ${p.slot + 1}` : ''))}</span>`;
   }
 
-  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, fitText, toast };
+  // A drawn Final Jeopardy! response (white ink PNG), tinted with the text colour like drawn names.
+  // d = { v, w, h } from the view; pin is only passed by the host console, which may see drawings early.
+  function drawingHtml(slot, d, pin, extraClass = '') {
+    if (!d) return '';
+    const url = `/final-drawing/${slot}?v=${d.v}${pin ? `&pin=${encodeURIComponent(pin)}` : ''}`;
+    return `<span class="drawn ${extraClass}" role="img" aria-label="Drawn response" style="aspect-ratio:${(d.w / d.h).toFixed(3)};-webkit-mask-image:url('${url}');mask-image:url('${url}')"></span>`;
+  }
+
+  window.J = { money, esc, $, nameHtml, serverNow, remaining, connect, api, armTracker, drawingHtml, watchGamepads, prettyPadName, padUnits, isJoyConPair, audio, playFx, fitText, toast };
 })();

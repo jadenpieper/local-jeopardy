@@ -85,6 +85,7 @@
   .ftable td, .ftable th { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
   .ftable th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
   .ftable .ans { font-family: var(--font-clue); font-weight: 700; }
+  .ftable .fjdraw { height: 64px; max-width: 260px; }
 
   /* modal */
   .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 100; overflow: auto; }
@@ -235,6 +236,13 @@
     el.querySelectorAll('.mcell:not([disabled])').forEach((btn) => btn.addEventListener('click', () => actQuiet('select', { col: +btn.dataset.col, row: +btn.dataset.row })));
   }
 
+  // A Final Jeopardy! response: the drawing if the player drew one, otherwise the typed text.
+  function fjAnswerHtml(f, s, empty) {
+    const d = f.drawings && f.drawings[s];
+    if (d) return `<span class="ans">${J.drawingHtml(s, d, pin, 'fjdraw')}</span>`;
+    return `<span class="ans">${esc(f.answers[s] || empty)}</span>`;
+  }
+
   function renderPlayers() {
     const v = state, c = v.clue;
     const step = (c && c.value) || (v.board ? v.board.values[0] : 200);
@@ -325,9 +333,9 @@
         const noWager = max === 0;
         return `<tr><td><b>${nameH(s)}</b></td><td>${money(state.players[s].score)}</td>
           <td>${noWager ? '<span class="note">can\'t wager</span>' : w != null ? money(w) : '<span class="note">waiting…</span>'}${!noWager && max != null && v.phase === 'final_category' ? `<div class="note">max ${money(max)}</div>` : ''}</td>
-          <td>${v.phase === 'final_clue' ? `<span class="ans">${esc(f.answers[s] || '')}</span>` : noWager ? '' : `<input type="number" min="0" max="${max}" data-fw="${s}" placeholder="enter" style="width:100px">`}</td></tr>`;
+          <td>${v.phase === 'final_clue' ? fjAnswerHtml(f, s, '') : noWager ? '' : `<input type="number" min="0" max="${max}" data-fw="${s}" placeholder="enter" style="width:100px">`}</td></tr>`;
       }).join('');
-      const head = v.phase === 'final_clue' ? '<th>Response (live)</th>' : '<th>Enter for them</th>';
+      const head = v.phase === 'final_clue' ? `<th>Response (live${f.draw ? ', drawn' : ''})</th>` : '<th>Enter for them</th>';
       html = `<div class="cur-meta"><span>${esc(f.category)}</span><span class="v">Final Jeopardy!</span></div>
         <div class="cur-text">${esc(f.text)}</div>${mediaLinks(f.media)}
         <div class="cur-resp"><small>Correct response</small>${esc(f.response)}</div>
@@ -337,12 +345,12 @@
           ${v.phase === 'final_category' ? `<button class="primary big" id="fjShowBtn">Show the clue (${Math.round(v.settings.finalAnswerMs / 1000)}s)</button>` : '<button class="big" id="fjLockBtn">Close responses now</button>'}
           ${!f.eligible.length ? '<button class="big" id="finishBtn">Finish game</button>' : ''}
         </div>`;
-      keyParts.push(JSON.stringify(f.wagers), v.phase === 'final_clue' ? JSON.stringify(f.answers) : '', JSON.stringify(v.players.map((p) => p.score)));
+      keyParts.push(JSON.stringify(f.wagers), v.phase === 'final_clue' ? JSON.stringify(f.answers) + JSON.stringify(f.drawings) : '', JSON.stringify(v.players.map((p) => p.score)));
     } else if (v.phase === 'final_judging') {
       const f = v.final;
       const rows = (f.order || f.eligible).map((s) => {
         const judged = f.judged[s];
-        return `<tr><td><b>${nameH(s)}</b></td><td><span class="ans">${esc(f.answers[s] || '—')}</span></td><td>${money(f.wagers[s] || 0)}</td>
+        return `<tr><td><b>${nameH(s)}</b></td><td>${fjAnswerHtml(f, s, '—')}</td><td>${money(f.wagers[s] || 0)}</td>
           <td>${judged === undefined ? `<button data-fshow="${s}" ${f.shown[s] ? 'disabled' : ''}>Show on TV</button> <button class="good" data-fj="${s}" data-ok="1">✓</button> <button class="bad" data-fj="${s}" data-ok="0">✗</button>`
             : `<b style="color:${judged ? 'var(--green)' : 'var(--red)'}">${judged ? 'Correct' : 'Incorrect'}</b>`}</td></tr>`;
       }).join('');
@@ -507,12 +515,13 @@
         <label>Final Jeopardy! think time (seconds)</label><input id="sFin" type="number" min="5" max="300" value="${s.finalAnswerMs / 1000}">
         <label>Reopen buzzers automatically after a wrong answer</label><input id="sRe" type="checkbox" ${s.autoRearm ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Easy Host Mode</b>: buzzers open by themselves as soon as a clue appears, so you don't have to press Open buzzers. Players get extra ring-in time to read the clue (about 2–15 seconds, by clue length). Good for casual play.</label><input id="sEasy" type="checkbox" ${s.easyHost ? 'checked' : ''} style="width:20px;height:20px">
+        <label><b>Draw Final Jeopardy! responses</b>: players write their response with a finger on their phone, and the drawing is shown on the TV. Turn off to have them type instead. Takes effect when Final Jeopardy! starts.</label><input id="sDraw" type="checkbox" ${s.drawFinal ? 'checked' : ''} style="width:20px;height:20px">
         <label>Casual Final Jeopardy!: everyone plays. Below zero (−$x) may wager up to $x−1, so the best finish is −$1. At $0 you can't wager but still answer. Takes effect when Final Jeopardy! starts.</label><input id="sCasual" type="checkbox" ${s.casualFinal ? 'checked' : ''} style="width:20px;height:20px">
       </div><div class="actions" style="margin-top:16px"><button class="primary" id="sSave">Save</button>
       <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
       $('#sSave').addEventListener('click', () => act('settings', {
         buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
-        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked,
       }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
       $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
     }, { refreshOnState: false });

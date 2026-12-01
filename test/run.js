@@ -272,6 +272,58 @@ test('casual Final Jeopardy!: everyone plays, negative can wager up to |score|-1
   assert.strictEqual(g.finalMaxWager(0), 0);
 });
 
+test('drawn Final Jeopardy! responses: on by default, private until shown on the TV', () => {
+  const { g } = newGame();
+  assert.strictEqual(g.settings.drawFinal, true, 'on by default');
+  g.start();
+  g.s.players[0].score = 1000; g.s.players[1].score = 500; g.s.players[2].score = 200;
+  g.nextRound(); g.nextRound();
+  assert.strictEqual(g.s.final.draw, true);
+  assert.strictEqual(g.view('player', 0).final.draw, true, 'phones know to show the drawing pad');
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.throws(() => g.submitFinalDrawing(0, { data: png, w: 10, h: 10 }), /closed/, 'not before the clue');
+  g.finalShowClue();
+  g.submitFinalDrawing(0, { data: png, w: 300, h: 100 });
+  g.submitFinalDrawing(1, { data: png, w: 200, h: 80 });
+  g.submitFinalDrawing(1, null); // cleared the pad
+  assert.throws(() => g.submitFinalDrawing(2, { data: 'data:text/html;base64,AAAA', w: 1, h: 1 }), /could not be read/);
+  assert.throws(() => g.submitFinalDrawing(2, { data: 'data:image/png;base64,' + 'A'.repeat(1000000), w: 1, h: 1 }), /too large/);
+
+  const host = g.view('host').final;
+  assert.deepStrictEqual(Object.keys(host.drawings), ['0']);
+  assert.strictEqual(host.drawings[0].w, 300);
+  assert.deepStrictEqual(host.answered, [0]);
+  assert.deepStrictEqual(Object.keys(g.view('display').final.drawings), [], 'TV cannot see it yet');
+  assert.deepStrictEqual(Object.keys(g.view('player', 1).final.drawings), []);
+  assert.ok(g.finalDrawingFor(0, true), 'host may fetch it');
+  assert.strictEqual(g.finalDrawingFor(0, false), null, 'others may not');
+
+  g.finalLock();
+  g.finalShowAnswer(0);
+  assert.deepStrictEqual(Object.keys(g.view('display').final.drawings), ['0'], 'shown on TV');
+  assert.ok(g.finalDrawingFor(0, false));
+  assert.strictEqual(g.finalDrawingFor(1, false), null, 'cleared drawing stays gone');
+  assert.throws(() => g.submitFinalDrawing(0, { data: png, w: 1, h: 1 }), /closed/, 'locked after time');
+
+  const g2 = new Game();
+  g2.restore(JSON.parse(JSON.stringify(g.serialize())), sample());
+  assert.ok(g2.finalDrawingFor(0, false), 'survives a server restart');
+});
+
+test('typed Final Jeopardy! responses when drawing is turned off', () => {
+  const { g } = newGame();
+  g.updateSettings({ drawFinal: false });
+  g.start();
+  g.s.players[0].score = 1000;
+  g.nextRound(); g.nextRound();
+  assert.strictEqual(g.view('player', 0).final.draw, false);
+  g.updateSettings({ drawFinal: true });
+  assert.strictEqual(g.s.final.draw, false, 'setting applies from the next Final Jeopardy!');
+  g.finalShowClue();
+  g.submitFinalAnswer(0, 'Paris');
+  assert.deepStrictEqual(g.view('host').final.answered, [0]);
+});
+
 test('drawn names: join with drawing, update, served version, cleared on kick', () => {
   const g = new Game();
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';

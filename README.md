@@ -57,7 +57,9 @@ A small **Practice Game (sample)** is included, so you can test everything befor
 
 To use the official rule instead (only positive scores play), turn off *Casual Final Jeopardy!* in **Settings**. The setting takes effect when Final Jeopardy! starts.
 
-The rest of Final Jeopardy! works the same either way: players wager on their phones while the TV shows the category. The host shows the clue (30-second timer), and players type their responses. Then the host goes from lowest to highest score: **Show on TV**, then ✓ or ✗, which reveals the wager.
+The rest of Final Jeopardy! works the same either way: players wager on their phones while the TV shows the category. The host shows the clue (30-second timer), and players **draw** their responses with a finger on their phones. The host sees the drawings live, and nobody else sees one until it's shown. Then the host goes from lowest to highest score: **Show on TV** (the drawing appears big on the TV), then ✓ or ✗, which reveals the wager.
+
+To have players type their responses instead, turn off *Draw Final Jeopardy! responses* in **Settings**. Like casual rules, it takes effect when Final Jeopardy! starts.
 
 Host shortcuts: `Space` open buzzers · `C` correct · `X` incorrect · `R` reveal · `B` back to board · `Ctrl+Z` undo.
 
@@ -106,7 +108,7 @@ Notes:
 
 ## Settings and options
 
-- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), and Easy Host Mode (off by default).
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), and Easy Host Mode (off by default).
 - A player's **Edit** button in the host console can also switch a drawn name back to the typed one.
 - Environment variables:
   - `PORT=8080 npm start` uses a different port.
