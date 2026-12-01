@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeopardy!</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { min-height: 100vh; background: radial-gradient(120% 90% at 50% 20%, #1532e6, var(--blue-deep) 70%, var(--blue-ink)); color: #fff;
+    font-family: var(--font-ui); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px; }
+  h1 { font-family: var(--font-board); font-size: clamp(48px, 12vw, 96px); margin: 0; text-shadow: 4px 4px 0 #000; letter-spacing: .02em; }
+  .choices { display: grid; gap: 14px; width: min(420px, 100%); }
+  a { display: block; text-decoration: none; color: var(--blue-ink); background: var(--gold); padding: 18px 20px; border-radius: 14px; font-weight: 800; font-size: 20px; box-shadow: 0 6px 0 var(--gold-deep); }
+  a small { display: block; font-weight: 500; font-size: 14px; opacity: .8; margin-top: 2px; }
+  a.alt { background: #fff; box-shadow: 0 6px 0 #b9c2ee; }
+</style>
+</head>
+<body>
+  <h1>JEOPARDY!</h1>
+  <div class="choices">
+    <a href="/play">I'm a player<small>Open on your phone to get a buzzer</small></a>
+    <a class="alt" href="/display">TV display<small>Open on the computer connected to the TV</small></a>
+    <a class="alt" href="/host">Host console<small>Needs the host PIN from the server window</small></a>
+  </div>
+</body>
+</html>

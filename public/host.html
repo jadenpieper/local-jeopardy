@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeopardy! Host</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  :root { --bg: #0d1020; --panel: #161a2e; --panel2: #1e2340; --line: #2a3057; --text: #e9ecf8; --muted: #9aa2c7; }
+  html, body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--font-ui); min-height: 100%; }
+  a { color: var(--gold); }
+  .hidden { display: none !important; }
+  button { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 7px 12px; font-weight: 600; }
+  button:hover:not(:disabled) { border-color: #4a5390; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--gold); color: #1a1300; border-color: var(--gold); }
+  button.good { background: #1b7a47; border-color: #1b7a47; color: #fff; }
+  button.bad { background: #a12b2b; border-color: #a12b2b; color: #fff; }
+  button.big { font-size: 17px; padding: 12px 18px; border-radius: 10px; }
+  button.link { background: none; border: none; color: var(--muted); padding: 2px 4px; text-decoration: underline; }
+  kbd { font: 600 11px var(--font-ui); background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.2); border-radius: 4px; padding: 0 5px; margin-left: 6px; opacity: .85; }
+  input, select { background: #0b0e1c; color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; }
+
+  /* login */
+  #login { max-width: 360px; margin: 14vh auto; background: var(--panel); padding: 28px; border-radius: 14px; display: flex; flex-direction: column; gap: 12px; }
+  #login h1 { margin: 0; font-family: var(--font-board); color: var(--gold); font-size: 34px; }
+  #login input { font-size: 22px; letter-spacing: .3em; text-align: center; }
+
+  /* layout */
+  #app { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: #090b17; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .topbar .title { font-family: var(--font-board); font-size: 22px; color: var(--gold); letter-spacing: .02em; margin-right: 6px; }
+  .topbar .phase { color: var(--muted); }
+  .topbar .spacer { flex: 1; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-right: 6px; }
+  .dot.off { background: var(--red); }
+  .layout { display: grid; grid-template-columns: minmax(420px, 1.15fr) minmax(380px, 1fr); gap: 16px; padding: 16px; align-items: start; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+
+  /* mini board */
+  .mboard { display: grid; gap: 4px; }
+  .mcat { background: #0a1ec2; color: #fff; font: 700 11px/1.15 var(--font-board); text-transform: uppercase; text-align: center; padding: 6px 4px; border-radius: 5px; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+  .mcell { position: relative; background: #0a1ec2; color: var(--gold); border: none; font: 700 18px var(--font-board); padding: 10px 0; border-radius: 5px; }
+  .mcell:hover:not(:disabled) { outline: 2px solid var(--gold); }
+  .mcell.used { background: #1a1e33; color: #3e4466; }
+  .mcell.empty { background: #12152a; color: transparent; }
+  .mcell.current { outline: 3px solid #fff; }
+  .mcell .dd { position: absolute; top: 2px; right: 3px; font: 800 9px var(--font-ui); background: var(--gold); color: #000; border-radius: 3px; padding: 0 3px; }
+  .board-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: var(--muted); }
+
+  /* current clue */
+  .cur-meta { display: flex; justify-content: space-between; color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: .05em; }
+  .cur-meta .v { color: var(--gold); }
+  .cur-text { font-family: var(--font-clue); font-size: 19px; line-height: 1.45; margin: 10px 0 12px; }
+  .cur-resp { background: rgba(255,200,61,.1); border: 1px solid rgba(255,200,61,.5); border-radius: 10px; padding: 10px 12px; color: var(--gold); font-weight: 700; font-size: 18px; }
+  .cur-resp small { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+  .status { margin: 14px 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); font-weight: 700; font-size: 16px; }
+  .status.open { background: #fff; color: #0b1466; }
+  .status.in { background: var(--gold); color: #1a1300; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .media-links a { display: inline-block; margin-right: 10px; font-size: 12.5px; }
+
+  /* players */
+  .players { display: flex; flex-direction: column; gap: 8px; }
+  .prow { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 10px; align-items: center; background: var(--panel2); border-radius: 10px; padding: 8px 10px; border: 1px solid transparent; }
+  .prow.control { border-color: var(--gold); }
+  .prow.buzzed { background: #4a3b0a; }
+  .prow .pname { font-weight: 700; font-size: 15px; }
+  .prow .pname small { display: block; font-weight: 500; color: var(--muted); font-size: 11.5px; }
+  .prow .pscore { font: 700 20px var(--font-board); min-width: 80px; text-align: right; }
+  .prow .pscore.neg { color: var(--red); }
+  .prow .pbtns { display: flex; gap: 4px; }
+  .prow .pbtns button { padding: 4px 8px; font-size: 12px; }
+  .prow.empty { opacity: .55; }
+  .ctrl { width: 16px; height: 16px; accent-color: var(--gold); }
+
+  /* final */
+  .ftable { width: 100%; border-collapse: collapse; }
+  .ftable td, .ftable th { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .ftable th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  .ftable .ans { font-family: var(--font-clue); font-weight: 700; }
+
+  /* modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 100; overflow: auto; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: min(860px, 100%); padding: 18px; }
+  .modal header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .modal header h3 { margin: 0; font-size: 18px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs button.on { background: var(--gold); color: #1a1300; border-color: var(--gold); }
+  .glist { max-height: 52vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .grow { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .grow:last-child { border-bottom: none; }
+  .grow .gt { flex: 1; }
+  .grow .gt small { display: block; color: var(--muted); }
+  .grow.loaded { background: rgba(255,200,61,.08); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 140px; gap: 10px 14px; align-items: center; }
+  .pad { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel2); border-radius: 8px; margin-bottom: 6px; transition: background .1s; }
+  .pad.flash { background: #4a3b0a; }
+  .pad .pn { flex: 1; }
+  .empty-msg { color: var(--muted); padding: 14px; text-align: center; }
+  .shortcuts { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <h1>JEOPARDY! Host</h1>
+  <p>Enter the host PIN shown in the server window.</p>
+  <input id="pin" inputmode="numeric" maxlength="12" autocomplete="off">
+  <button class="primary big" id="pinBtn">Enter</button>
+</section>
+
+<div id="app" class="hidden">
+  <div class="topbar">
+    <span class="title">JEOPARDY!</span>
+    <span class="phase" id="phaseLabel"></span>
+    <span class="spacer"></span>
+    <span id="connLabel"><span class="dot"></span>Live</span>
+    <button id="gamesBtn">Games</button>
+    <button id="padsBtn">Controllers</button>
+    <button id="settingsBtn">Settings</button>
+    <button id="undoBtn" title="Ctrl+Z">Undo</button>
+    <button id="nextRoundBtn">Next round ›</button>
+  </div>
+  <div class="layout">
+    <div class="stack">
+      <div class="panel" id="boardPanel"></div>
+      <div class="panel">
+        <h2>Players</h2>
+        <div class="players" id="players"></div>
+        <div class="row" style="margin-top:10px;margin-bottom:0">
+          <button id="addPlayerBtn">+ Add player without phone</button>
+          <span class="note" id="joinInfo"></span>
+        </div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel" id="current"></div>
+      <div class="shortcuts">Shortcuts: <kbd>Space</kbd> open buzzers · <kbd>C</kbd> correct · <kbd>X</kbd> incorrect · <kbd>R</kbd> reveal · <kbd>B</kbd> back to board · <kbd>Ctrl+Z</kbd> undo</div>
+    </div>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const { money, esc, $, api, toast, remaining } = J;
+  const PIN_KEY = 'jeopardy.host.pin';
+  const PAD_KEY = 'jeopardy.host.pads';
+  let pin = null;
+  try { pin = localStorage.getItem(PIN_KEY); } catch {}
+  let state = null, conn = null;
+  let padAssign = {};
+  try { padAssign = JSON.parse(localStorage.getItem(PAD_KEY) || '{}'); } catch {}
+  let localGames = [], seasonCache = null, seasonGames = {}, modal = null;
+
+  const host = (action, body = {}) => api('/api/host/' + action, body, { 'X-Host-Pin': pin });
+  const act = (action, body) => host(action, body).catch((e) => { toast(e.message, 'error'); throw e; });
+  const actQuiet = (action, body) => act(action, body).catch(() => {});
+
+  // ---------- login ----------
+  async function tryLogin(p) {
+    try {
+      await api('/api/host/check', {}, { 'X-Host-Pin': p });
+      pin = p;
+      try { localStorage.setItem(PIN_KEY, p); } catch {}
+      $('#login').classList.add('hidden');
+      $('#app').classList.remove('hidden');
+      conn = J.connect({ role: 'host', pin }, onState, (ok) => {
+        $('#connLabel').innerHTML = `<span class="dot${ok ? '' : ' off'}"></span>${ok ? 'Live' : 'Reconnecting…'}`;
+      });
+      refreshGames();
+    } catch (e) {
+      $('#login').classList.remove('hidden');
+      if (p) toast(e.status === 401 ? 'Wrong PIN' : e.message, 'error');
+    }
+  }
+  $('#pinBtn').addEventListener('click', () => tryLogin($('#pin').value.trim()));
+  $('#pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryLogin($('#pin').value.trim()); });
+
+  function onState(v) { state = v; render(); }
+
+  const nameOf = (slot) => (slot != null && state.players[slot] && state.players[slot].name) || (slot != null ? `Player ${slot + 1}` : '—');
+  const PHASES = { lobby: 'Lobby', board: 'Board', dd_wager: 'Daily Double', clue: 'Clue', final_category: 'Final Jeopardy! · wagers', final_clue: 'Final Jeopardy! · responses', final_judging: 'Final Jeopardy! · judging', gameover: 'Game over' };
+
+  // ---------- render ----------
+  function render() {
+    const v = state;
+    $('#phaseLabel').textContent = [v.game ? v.game.title : 'No game loaded', v.roundName, PHASES[v.phase]].filter(Boolean).join('  ·  ');
+    $('#undoBtn').disabled = !v.canUndo;
+    $('#nextRoundBtn').disabled = !v.game || v.phase === 'lobby' || v.phase === 'gameover';
+    $('#nextRoundBtn').textContent = v.round === 'DJ' || (v.round === 'J' && !v.rounds.includes('DJ')) ? 'Final Jeopardy! ›' : v.round === 'FJ' ? 'End game ›' : 'Next round ›';
+    $('#joinInfo').innerHTML = v.joinUrl ? `Phones join at <b>${esc(v.joinUrl.replace(/^https?:\/\//, ''))}</b>` : '';
+    renderBoard();
+    renderPlayers();
+    renderCurrent();
+    if (modal && modal.refresh) modal.refresh();
+  }
+
+  function renderBoard() {
+    const v = state, el = $('#boardPanel');
+    if (!v.board) {
+      const lines = { lobby: v.game ? `Loaded: <b>${esc(v.game.title)}</b>` : 'No game loaded yet.', gameover: 'Game over.' };
+      el.innerHTML = `<h2>Board</h2><div class="empty-msg">${lines[v.phase] || 'Final Jeopardy!'}</div>`;
+      return;
+    }
+    const b = v.board, cols = b.categories.length, c = v.clue;
+    let html = `<h2>${esc(v.roundName)} board</h2><div class="mboard" style="grid-template-columns:repeat(${cols},1fr)">`;
+    b.categories.forEach((cat) => { html += `<div class="mcat" title="${esc(cat.comment || '')}">${esc(cat.name)}</div>`; });
+    for (let row = 0; row < 5; row++) for (let col = 0; col < cols; col++) {
+      const cell = b.cells[col][row];
+      const cls = cell.empty ? 'empty' : cell.used ? 'used' : '';
+      const cur = c && c.col === col && c.row === row ? ' current' : '';
+      const dis = v.phase !== 'board' || cell.empty || cell.used ? 'disabled' : '';
+      html += `<button class="mcell ${cls}${cur}" data-col="${col}" data-row="${row}" ${dis}>${cell.empty ? '' : money(b.values[row])}${cell.dd && !cell.used ? '<span class="dd">DD</span>' : ''}</button>`;
+    }
+    html += `</div><div class="board-foot"><span>${b.remaining} clue${b.remaining === 1 ? '' : 's'} left</span><span>Click the clue the player in control picks.</span></div>`;
+    el.innerHTML = html;
+    el.querySelectorAll('.mcell:not([disabled])').forEach((btn) => btn.addEventListener('click', () => actQuiet('select', { col: +btn.dataset.col, row: +btn.dataset.row })));
+  }
+
+  function renderPlayers() {
+    const v = state, c = v.clue;
+    const step = (c && c.value) || (v.board ? v.board.values[0] : 200);
+    $('#players').innerHTML = v.players.map((p) => {
+      if (!p.joined) return `<div class="prow empty"><span></span><div class="pname">Open seat ${p.slot + 1}<small>Waiting for a phone to join</small></div><span></span><span></span></div>`;
+      const pads = Object.entries(padAssign).filter(([, s]) => s === p.slot).length;
+      const buzzed = c && c.buzzer === p.slot && !c.revealed;
+      return `<div class="prow${v.control === p.slot ? ' control' : ''}${buzzed ? ' buzzed' : ''}">
+        <input type="radio" class="ctrl" name="ctrl" title="In control (picks next clue)" data-slot="${p.slot}" ${v.control === p.slot ? 'checked' : ''}>
+        <div class="pname">${esc(p.name)}<small>${p.connected ? 'phone connected' : 'no phone connected'}${pads ? ` · ${pads} controller${pads > 1 ? 's' : ''}` : ''}${v.control === p.slot ? ' · in control' : ''}</small></div>
+        <div class="pscore${p.score < 0 ? ' neg' : ''}">${money(p.score)}</div>
+        <div class="pbtns">
+          <button data-adj="${step}" data-slot="${p.slot}" title="Add ${money(step)}">+${step}</button>
+          <button data-adj="${-step}" data-slot="${p.slot}" title="Subtract ${money(step)}">−${step}</button>
+          <button data-edit="${p.slot}" title="Edit name / score">Edit</button>
+        </div></div>`;
+    }).join('');
+    document.querySelectorAll('.ctrl').forEach((r) => r.addEventListener('change', () => actQuiet('control', { slot: +r.dataset.slot })));
+    document.querySelectorAll('[data-adj]').forEach((b) => b.addEventListener('click', () => actQuiet('adjust', { slot: +b.dataset.slot, delta: +b.dataset.adj })));
+    document.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openPlayerModal(+b.dataset.edit)));
+  }
+
+  function mediaLinks(media) {
+    if (!media || !media.length) return '';
+    return `<div class="media-links note">Clue media: ${media.map((m, i) => `<a href="${esc(m)}" target="_blank" rel="noopener">file ${i + 1}</a>`).join('')}</div>`;
+  }
+
+  let currentKey = '';
+  function renderCurrent() {
+    const v = state, el = $('#current');
+    let html = '';
+    const keyParts = [v.phase];
+
+    if (v.phase === 'lobby') {
+      const joined = v.players.filter((p) => p.joined).length;
+      html = `<h2>Get ready</h2>
+        ${v.game ? `<p>Tonight's game: <b>${esc(v.game.title)}</b>${v.game.airDate ? ` (aired ${esc(v.game.airDate)})` : ''}</p>` : '<p>No game loaded. Open <b>Games</b> to download one from J! Archive or load one from this laptop.</p>'}
+        <p>${joined} of ${v.players.length} players joined. Open <b>/display</b> on the TV machine and have players scan the code on screen.</p>
+        <div class="actions"><button class="big" id="openGames">${v.game ? 'Change game' : 'Choose a game'}</button>
+        <button class="primary big" id="startBtn" ${v.game ? '' : 'disabled'}>Start game</button></div>`;
+    } else if (v.phase === 'board') {
+      const done = v.board && v.board.remaining === 0;
+      html = `<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${esc(nameOf(v.control))}</b> is in control and picks the next clue.` : 'Pick who is in control in the player list (radio button).'}</p>
+        ${done ? `<div class="actions"><button class="primary big" id="nextBig">${v.round === 'DJ' || !v.rounds.includes('DJ') ? 'Go to Final Jeopardy!' : 'Start Double Jeopardy!'}</button></div>` : '<p class="note">Click a value on the board to show that clue on the TV.</p>'}`;
+    } else if (v.phase === 'dd_wager') {
+      const c = v.clue;
+      keyParts.push(c.col, c.row, c.ddPlayer, c.ddMax);
+      const opts = v.players.filter((p) => p.joined).map((p) => `<option value="${p.slot}" ${c.ddPlayer === p.slot ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+      html = `<div class="cur-meta"><span>${esc(c.category)}</span><span class="v">Daily Double · ${money(c.boardValue)} spot</span></div>
+        <div class="cur-text">${esc(c.text)}</div>
+        <div class="cur-resp"><small>Correct response</small>${esc(c.response)}</div>
+        <div class="status in">Daily Double! Waiting for the wager.</div>
+        <div class="row">Player: <select id="ddPlayer"><option value="">Choose…</option>${opts}</select>
+          ${c.ddMax != null ? `<span class="note">max ${money(c.ddMax)}</span>` : ''}</div>
+        <div class="row"><input id="ddWager" type="number" min="5" placeholder="Wager" style="width:140px"><button class="primary" id="ddWagerBtn">Enter wager for them</button></div>
+        <p class="note">The player can also type their wager on their phone. The clue appears on the TV once the wager is in.</p>
+        <div class="actions"><button id="cancelClue">Cancel (put the clue back)</button></div>`;
+    } else if (v.phase === 'clue') {
+      const c = v.clue;
+      let status, cls = '';
+      if (c.revealed) status = c.result ? `${nameOf(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
+      else if (c.buzzer != null) { status = `${nameOf(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}`; cls = 'in'; }
+      else if (c.armed) { status = 'Buzzers OPEN'; cls = 'open'; }
+      else if (c.timeUp) status = "Time's up. Nobody rang in.";
+      else status = c.tried.length ? 'Buzzers closed' : 'Read the clue, then open the buzzers.';
+      const tried = c.tried.length ? `<p class="note">Already answered: ${c.tried.map(nameOf).map(esc).join(', ')}</p>` : '';
+      const order = c.buzzOrder && c.buzzOrder.length > 1 ? `<p class="note">Buzz order (reaction time): ${c.buzzOrder.map((b) => `${esc(nameOf(b.slot))} ${b.reaction}ms`).join(' · ')}</p>` : '';
+      const value = c.dd ? `Daily Double · ${money(c.wager)}` : money(c.value);
+      const answering = c.buzzer != null && !c.revealed;
+      html = `<div class="cur-meta"><span>${esc(c.category)}</span><span class="v">${value}</span></div>
+        <div class="cur-text">${esc(c.text)}</div>${mediaLinks(c.media)}
+        ${c.categoryComment ? `<p class="note">Category note: ${esc(c.categoryComment)}</p>` : ''}
+        <div class="cur-resp"><small>Correct response</small>${esc(c.response)}</div>
+        <div class="status ${cls}">${esc(status)}</div>${tried}${order}
+        <div class="actions">
+          ${!c.dd && !c.revealed && !answering ? `<button class="primary big" id="armBtn" ${c.armed ? 'disabled' : ''}>${c.tried.length || c.timeUp ? 'Reopen buzzers' : 'Open buzzers'}<kbd>Space</kbd></button>` : ''}
+          ${answering ? `<button class="good big" id="rightBtn">Correct +${money(c.value)}<kbd>C</kbd></button><button class="bad big" id="wrongBtn">Incorrect −${money(c.value)}<kbd>X</kbd></button>` : ''}
+          ${!c.revealed ? `<button class="big" id="revealBtn">Reveal response<kbd>R</kbd></button>` : ''}
+          ${c.revealed ? `<button class="primary big" id="boardBtn">Back to board<kbd>B</kbd></button>` : ''}
+        </div>
+        ${!c.revealed && !c.armed && c.buzzer == null && !c.tried.length && !c.dd ? '<p class="note"><button class="link" id="cancelClue">Picked the wrong clue? Put it back</button></p>' : ''}`;
+      keyParts.push(JSON.stringify(c));
+    } else if (v.phase === 'final_category' || v.phase === 'final_clue') {
+      const f = v.final;
+      const rows = f.eligible.map((s) => {
+        const w = f.wagers[s];
+        return `<tr><td><b>${esc(nameOf(s))}</b></td><td>${money(state.players[s].score)}</td>
+          <td>${w != null ? money(w) : '<span class="note">waiting…</span>'}</td>
+          <td>${v.phase === 'final_clue' ? `<span class="ans">${esc(f.answers[s] || '')}</span>` : `<input type="number" min="0" data-fw="${s}" placeholder="enter" style="width:100px">`}</td></tr>`;
+      }).join('');
+      const head = v.phase === 'final_clue' ? '<th>Response (live)</th>' : '<th>Enter for them</th>';
+      html = `<div class="cur-meta"><span>${esc(f.category)}</span><span class="v">Final Jeopardy!</span></div>
+        <div class="cur-text">${esc(f.text)}</div>${mediaLinks(f.media)}
+        <div class="cur-resp"><small>Correct response</small>${esc(f.response)}</div>
+        ${v.phase === 'final_clue' ? '<div class="status open" id="fjClock">Responses open</div>' : '<div class="status">Players are wagering. The TV shows only the category.</div>'}
+        ${f.eligible.length ? `<table class="ftable"><tr><th>Player</th><th>Score</th><th>Wager</th>${head}</tr>${rows}</table>` : '<p>Nobody has a positive score, so nobody plays Final Jeopardy!</p>'}
+        <div class="actions" style="margin-top:12px">
+          ${v.phase === 'final_category' ? `<button class="primary big" id="fjShowBtn">Show the clue (${Math.round(v.settings.finalAnswerMs / 1000)}s)</button>` : '<button class="big" id="fjLockBtn">Close responses now</button>'}
+          ${!f.eligible.length ? '<button class="big" id="finishBtn">Finish game</button>' : ''}
+        </div>`;
+      keyParts.push(JSON.stringify(f.wagers), v.phase === 'final_clue' ? JSON.stringify(f.answers) : '', JSON.stringify(v.players.map((p) => p.score)));
+    } else if (v.phase === 'final_judging') {
+      const f = v.final;
+      const rows = (f.order || f.eligible).map((s) => {
+        const judged = f.judged[s];
+        return `<tr><td><b>${esc(nameOf(s))}</b></td><td><span class="ans">${esc(f.answers[s] || '—')}</span></td><td>${money(f.wagers[s] || 0)}</td>
+          <td>${judged === undefined ? `<button data-fshow="${s}" ${f.shown[s] ? 'disabled' : ''}>Show on TV</button> <button class="good" data-fj="${s}" data-ok="1">✓</button> <button class="bad" data-fj="${s}" data-ok="0">✗</button>`
+            : `<b style="color:${judged ? 'var(--green)' : 'var(--red)'}">${judged ? 'Correct' : 'Incorrect'}</b>`}</td></tr>`;
+      }).join('');
+      html = `<div class="cur-meta"><span>${esc(f.category)}</span><span class="v">Final Jeopardy!</span></div>
+        <div class="cur-text">${esc(f.text)}</div>
+        <div class="cur-resp"><small>Correct response</small>${esc(f.response)}</div>
+        <p class="note">Go from lowest to highest score: show each response on the TV, then judge it. Judging reveals the wager.</p>
+        <table class="ftable"><tr><th>Player</th><th>Response</th><th>Wager</th><th></th></tr>${rows}</table>
+        <div class="actions" style="margin-top:12px"><button id="fjRespBtn" ${f.responseShown ? 'disabled' : ''}>Show correct response on TV</button>
+        <button class="primary big" id="finishBtn">Finish game</button></div>`;
+      keyParts.push(JSON.stringify(f));
+    } else if (v.phase === 'gameover') {
+      const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score).map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${money(p.score)}</td></tr>`).join('');
+      html = `<h2>Game over</h2><table class="ftable">${rows}</table>
+        <div class="actions" style="margin-top:12px"><button class="big" id="openGames">Pick another game</button><button class="big" id="replayBtn">Back to lobby (reset scores)</button></div>`;
+    }
+    keyParts.push(JSON.stringify(v.players.map((p) => [p.name, p.joined])), v.control);
+    const key = keyParts.join('|');
+    if (key === currentKey) return;
+    // Keep typed input values across re-renders
+    const keep = {};
+    el.querySelectorAll('input').forEach((i) => { if (i.id || i.dataset.fw) keep[i.id || 'fw' + i.dataset.fw] = i.value; });
+    el.innerHTML = html;
+    currentKey = key;
+    el.querySelectorAll('input').forEach((i) => { const k = i.id || 'fw' + i.dataset.fw; if (keep[k]) i.value = keep[k]; });
+    bindCurrent();
+  }
+
+  function on(id, fn) { const e = document.getElementById(id); if (e) e.addEventListener('click', fn); }
+  function bindCurrent() {
+    on('openGames', openGamesModal);
+    on('startBtn', () => actQuiet('start'));
+    on('nextBig', () => actQuiet('nextRound'));
+    on('armBtn', () => actQuiet('arm'));
+    on('rightBtn', () => actQuiet('judge', { correct: true }));
+    on('wrongBtn', () => actQuiet('judge', { correct: false }));
+    on('revealBtn', () => actQuiet('reveal'));
+    on('boardBtn', () => actQuiet('board'));
+    on('cancelClue', () => actQuiet('board', { markUsed: false }));
+    on('fjShowBtn', () => actQuiet('finalShowClue'));
+    on('fjLockBtn', () => actQuiet('finalLock'));
+    on('fjRespBtn', () => actQuiet('finalShowResponse'));
+    on('finishBtn', () => { if (confirm('Finish the game and show the champion?')) actQuiet('finish'); });
+    on('replayBtn', () => actQuiet('newGame'));
+    const ddp = $('#ddPlayer');
+    if (ddp) ddp.addEventListener('change', () => ddp.value !== '' && actQuiet('ddPlayer', { slot: +ddp.value }));
+    on('ddWagerBtn', () => {
+      const slot = $('#ddPlayer').value;
+      if (slot === '') return toast('Choose the player first.', 'error');
+      actQuiet('wager', { slot: +slot, amount: +$('#ddWager').value });
+    });
+    document.querySelectorAll('[data-fw]').forEach((inp) => inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') act('wager', { slot: +inp.dataset.fw, amount: +inp.value }).then(() => toast('Wager saved', 'ok'), () => {});
+    }));
+    document.querySelectorAll('[data-fw]').forEach((inp) => inp.addEventListener('change', () => {
+      if (inp.value !== '') act('wager', { slot: +inp.dataset.fw, amount: +inp.value }).then(() => toast('Wager saved', 'ok'), () => {});
+    }));
+    document.querySelectorAll('[data-fshow]').forEach((b) => b.addEventListener('click', () => actQuiet('finalShowAnswer', { slot: +b.dataset.fshow })));
+    document.querySelectorAll('[data-fj]').forEach((b) => b.addEventListener('click', () => actQuiet('finalJudge', { slot: +b.dataset.fj, correct: b.dataset.ok === '1' })));
+  }
+
+  // Final Jeopardy! clock on the host screen
+  setInterval(() => {
+    const el = $('#fjClock');
+    if (el && state && state.final && state.final.answerEnds) el.textContent = `Responses open · ${Math.ceil(remaining(state.final.answerEnds) / 1000)}s left`;
+  }, 200);
+
+  // ---------- top bar ----------
+  $('#undoBtn').addEventListener('click', () => actQuiet('undo'));
+  $('#nextRoundBtn').addEventListener('click', () => {
+    const left = state.board ? state.board.remaining : 0;
+    if (left && !confirm(`${left} clue${left === 1 ? ' is' : 's are'} still on the board. Move on anyway?`)) return;
+    if (state.round === 'FJ' && !confirm('End the game now?')) return;
+    actQuiet(state.round === 'FJ' ? 'finish' : 'nextRound');
+  });
+  $('#gamesBtn').addEventListener('click', openGamesModal);
+  $('#settingsBtn').addEventListener('click', openSettingsModal);
+  $('#padsBtn').addEventListener('click', openPadsModal);
+  $('#addPlayerBtn').addEventListener('click', async () => {
+    const name = prompt('Player name (they can buzz with a controller attached to this laptop):');
+    if (!name) return;
+    const r = await act('addPlayer', { name }).catch(() => null);
+    if (r) { toast(`${name} added. Assign them a controller under Controllers.`, 'ok'); }
+  });
+
+  // ---------- keyboard ----------
+  document.addEventListener('keydown', (e) => {
+    if (!state || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || modal) return;
+    const c = state.clue;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); actQuiet('undo'); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state.phase === 'clue' && c && !c.dd && !c.revealed && c.buzzer == null && !c.armed) actQuiet('arm');
+    } else if (k === 'c' && state.phase === 'clue' && c && c.buzzer != null && !c.revealed) actQuiet('judge', { correct: true });
+    else if ((k === 'x' || k === 'w') && state.phase === 'clue' && c && c.buzzer != null && !c.revealed) actQuiet('judge', { correct: false });
+    else if (k === 'r' && state.phase === 'clue' && c && !c.revealed) actQuiet('reveal');
+    else if (k === 'b' && state.phase === 'clue' && c && c.revealed) actQuiet('board');
+  });
+
+  // ---------- controllers (Joy-Cons) attached to this laptop ----------
+  let padFlash = null;
+  const pads = J.watchGamepads((gp, key) => {
+    padFlash = key;
+    if (modal && modal.kind === 'pads') { modal.refresh(true); }
+    const slot = padAssign[key];
+    if (slot == null || !state) return;
+    const payload = J.armTracker.payload(state);
+    host('buzz', { slot, ...payload }).catch(() => {});
+  }, () => { if (modal && modal.kind === 'pads') modal.refresh(true); });
+
+  function savePads() { try { localStorage.setItem(PAD_KEY, JSON.stringify(padAssign)); } catch {} }
+
+  function openPadsModal() {
+    showModal('pads', 'Controllers on this laptop', (body) => {
+      const list = pads.list();
+      const joined = state.players.filter((p) => p.joined);
+      let html = `<p class="note" style="margin-top:0">Pair Joy-Cons to this laptop over Bluetooth (hold the small sync button on the rail until the lights run). Each Joy-Con shows up separately, so one pair covers two players. Press any button on a controller to highlight it here, then pick who it belongs to. Players with a phone can also pair a Joy-Con to their phone instead.</p>`;
+      if (!list.length) html += `<div class="empty-msg">No controllers detected yet. Pair one, then press any button on it. Browsers only list a controller after a button press.</div>`;
+      for (const gp of list) {
+        const key = gp.index + ':' + gp.id;
+        const opts = `<option value="">Not assigned</option>` + joined.map((p) => `<option value="${p.slot}" ${padAssign[key] === p.slot ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+        html += `<div class="pad${padFlash === key ? ' flash' : ''}" data-key="${esc(key)}"><div class="pn"><b>${esc(J.prettyPadName(gp.id))}</b> <span class="note">#${gp.index}</span></div><select data-pad="${esc(key)}">${opts}</select></div>`;
+      }
+      body.innerHTML = html;
+      body.querySelectorAll('[data-pad]').forEach((sel) => sel.addEventListener('change', () => {
+        if (sel.value === '') delete padAssign[sel.dataset.pad]; else padAssign[sel.dataset.pad] = +sel.value;
+        savePads();
+        renderPlayers();
+      }));
+      if (padFlash) { const k = padFlash; setTimeout(() => { if (padFlash === k) { padFlash = null; } body.querySelectorAll('.pad.flash').forEach((p) => p.classList.remove('flash')); }, 400); }
+    }, { refreshOnState: false });
+  }
+
+  // ---------- settings ----------
+  function openSettingsModal() {
+    showModal('settings', 'Settings', (body) => {
+      const s = state.settings;
+      body.innerHTML = `<div class="form-grid">
+        <label>Seconds to ring in after buzzers open</label><input id="sWin" type="number" min="1" max="60" step="0.5" value="${s.buzzWindowMs / 1000}">
+        <label>Seconds to answer after ringing in (podium lights)</label><input id="sAns" type="number" min="0" max="60" step="0.5" value="${s.answerWindowMs / 1000}">
+        <label>Lockout for buzzing early (ms)</label><input id="sLock" type="number" min="0" max="2000" step="50" value="${s.earlyLockoutMs}">
+        <label>Buzz fairness window (ms). Higher is fairer on slow Wi-Fi but feels less snappy.</label><input id="sCol" type="number" min="0" max="1000" step="10" value="${s.buzzCollectMs}">
+        <label>Final Jeopardy! think time (seconds)</label><input id="sFin" type="number" min="5" max="300" value="${s.finalAnswerMs / 1000}">
+        <label>Reopen buzzers automatically after a wrong answer</label><input id="sRe" type="checkbox" ${s.autoRearm ? 'checked' : ''} style="width:20px;height:20px">
+      </div><div class="actions" style="margin-top:16px"><button class="primary" id="sSave">Save</button>
+      <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
+      $('#sSave').addEventListener('click', () => act('settings', {
+        buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked,
+      }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
+      $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
+    }, { refreshOnState: false });
+  }
+
+  // ---------- player edit ----------
+  function openPlayerModal(slot) {
+    const p = state.players[slot];
+    showModal('player', `Edit ${p.name}`, (body) => {
+      body.innerHTML = `<div class="form-grid"><label>Name</label><input id="eName" value="${esc(p.name)}" maxlength="16">
+        <label>Score</label><input id="eScore" type="number" step="100" value="${p.score}"></div>
+        <div class="actions" style="margin-top:16px"><button class="primary" id="eSave">Save</button><span style="flex:1"></span><button class="bad" id="eKick">Remove player</button></div>`;
+      $('#eSave').addEventListener('click', async () => {
+        try {
+          if ($('#eName').value.trim() !== p.name) await host('rename', { slot, name: $('#eName').value });
+          if (+$('#eScore').value !== p.score) await host('setScore', { slot, score: +$('#eScore').value });
+          closeModal();
+        } catch (e) { toast(e.message, 'error'); }
+      });
+      $('#eKick').addEventListener('click', () => { if (confirm(`Remove ${p.name} from the game?`)) act('kick', { slot }).then(closeModal, () => {}); });
+    }, { refreshOnState: false });
+  }
+
+  // ---------- games ----------
+  async function refreshGames() {
+    try { localGames = (await host('games')).games; } catch {}
+    if (modal && modal.kind === 'games') modal.refresh(true);
+  }
+
+  let gamesTab = 'local', seasonSel = null;
+  function openGamesModal() {
+    refreshGames();
+    showModal('games', 'Games', (body) => {
+      let html = `<div class="tabs"><button data-tab="local" class="${gamesTab === 'local' ? 'on' : ''}">On this laptop (${localGames.length})</button><button data-tab="archive" class="${gamesTab === 'archive' ? 'on' : ''}">Download from J! Archive</button></div>`;
+      if (gamesTab === 'local') {
+        html += localGames.length ? `<div class="glist">${localGames.map((g) => `<div class="grow${state.game && state.game.file === g.file ? ' loaded' : ''}">
+          <div class="gt"><b>${esc(g.title)}</b><small>${g.error ? esc(g.error) : `${g.clues} clues${g.hasFinal ? ' + Final' : ''}${g.airDate ? ' · aired ' + esc(g.airDate) : ''} · ${esc(g.file)}`}</small></div>
+          ${g.error ? '' : `<button class="primary" data-load="${esc(g.file)}">${state.game && state.game.file === g.file ? 'Reload' : 'Load'}</button>`}
+          <button data-del="${esc(g.file)}" title="Delete file">🗑</button></div>`).join('')}</div>`
+          : `<div class="empty-msg">No games yet. Switch to <b>Download from J! Archive</b>.</div>`;
+        html += `<p class="note">Loading a game resets the scores and returns everyone to the lobby. Players stay joined.</p>`;
+      } else {
+        html += `<div class="row"><label>Game id</label><input id="gid" type="number" placeholder="e.g. 8000" style="width:120px"><button class="primary" id="gidBtn">Download</button>
+          <span class="note">The id is the number at the end of a J! Archive game link (showgame.php?game_id=<b>8000</b>).</span></div>
+          <div class="row"><label>Browse a season</label><select id="seasonSel"><option value="">${seasonCache ? 'Choose a season…' : 'Loading seasons…'}</option>${(seasonCache || []).map((s) => `<option value="${esc(s.id)}" ${seasonSel === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+          ${seasonSel && seasonGames[seasonSel] ? `<button id="randBtn">Download a random game</button>` : ''}</div>`;
+        if (seasonSel) {
+          const list = seasonGames[seasonSel];
+          html += !list ? `<div class="empty-msg">Loading games…</div>` : `<div class="glist">${list.map((g) => `<div class="grow"><div class="gt"><b>${esc(g.label)}</b><small>game id ${g.id}</small></div>
+            ${g.downloaded ? '<span class="note">downloaded</span>' : `<button data-dl="${g.id}">Download</button>`}</div>`).join('')}</div>`;
+        }
+        html += `<p class="note">Games come from <a href="https://j-archive.com" target="_blank" rel="noopener">J! Archive</a>, a fan-run site. Downloads go one at a time to be polite to it.</p>`;
+      }
+      body.innerHTML = html;
+      body.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { gamesTab = b.dataset.tab; modal.refresh(true); if (gamesTab === 'archive') loadSeasons(); }));
+      body.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', async () => {
+        if (state.round && !confirm('A game is in progress. Load this one and reset scores?')) return;
+        act('load', { file: b.dataset.load }).then(() => { toast('Game loaded', 'ok'); closeModal(); }, () => {});
+      }));
+      body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+        if (!confirm(`Delete ${b.dataset.del}?`)) return;
+        try { localGames = (await host('deleteGame', { file: b.dataset.del })).games; modal.refresh(true); } catch (e) { toast(e.message, 'error'); }
+      }));
+      const gidBtn = $('#gidBtn');
+      if (gidBtn) gidBtn.addEventListener('click', () => download([+$('#gid').value]));
+      const ss = $('#seasonSel');
+      if (ss) ss.addEventListener('change', () => { seasonSel = ss.value || null; modal.refresh(true); if (seasonSel) loadSeason(seasonSel); });
+      const rb = $('#randBtn');
+      if (rb) rb.addEventListener('click', () => {
+        const pool = seasonGames[seasonSel].filter((g) => !g.downloaded);
+        if (!pool.length) return toast('You have every game from this season.', 'ok');
+        download([pool[Math.floor(Math.random() * pool.length)].id]);
+      });
+      body.querySelectorAll('[data-dl]').forEach((b) => b.addEventListener('click', () => { b.disabled = true; b.textContent = 'Downloading…'; download([+b.dataset.dl]); }));
+    }, { refreshOnState: false });
+    if (gamesTab === 'archive') loadSeasons();
+  }
+
+  async function loadSeasons() {
+    if (seasonCache) return;
+    try { seasonCache = (await host('archiveSeasons')).seasons; } catch (e) { toast('Could not reach J! Archive: ' + e.message, 'error'); seasonCache = []; }
+    if (modal && modal.kind === 'games') modal.refresh(true);
+  }
+  async function loadSeason(id) {
+    try { seasonGames[id] = (await host('archiveSeason', { season: id })).games; } catch (e) { toast(e.message, 'error'); seasonGames[id] = []; }
+    if (modal && modal.kind === 'games') modal.refresh(true);
+  }
+  async function download(ids) {
+    ids = ids.filter(Boolean);
+    if (!ids.length) return toast('Enter a game id.', 'error');
+    toast('Downloading from J! Archive…');
+    try {
+      const r = await host('archiveDownload', { ids });
+      localGames = r.games;
+      for (const res of r.results) toast(res.ok ? `Downloaded: ${res.title} (${res.clues} clues)` : `Game ${res.id}: ${res.error}`, res.ok ? 'ok' : 'error');
+      if (seasonSel && seasonGames[seasonSel]) {
+        const have = new Set(localGames.map((g) => g.file));
+        seasonGames[seasonSel].forEach((g) => { g.downloaded = have.has(`jarchive-${g.id}.json`); });
+      }
+      if (r.results.some((x) => x.ok)) gamesTab = 'local';
+    } catch (e) { toast(e.message, 'error'); }
+    if (modal && modal.kind === 'games') modal.refresh(true);
+  }
+
+  // ---------- modal helper ----------
+  function showModal(kind, title, draw, opts = {}) {
+    closeModal();
+    const root = $('#modalRoot');
+    root.innerHTML = `<div class="modal-bg"><div class="modal"><header><h3>${esc(title)}</h3><button id="mClose">Close</button></header><div id="mBody"></div></div></div>`;
+    const body = $('#mBody');
+    modal = { kind, refresh: (force) => { if (force || opts.refreshOnState !== false) draw(body); } };
+    draw(body);
+    $('#mClose').addEventListener('click', closeModal);
+    root.querySelector('.modal-bg').addEventListener('mousedown', (e) => { if (e.target.classList.contains('modal-bg')) closeModal(); });
+  }
+  function closeModal() { $('#modalRoot').innerHTML = ''; modal = null; }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal) closeModal(); });
+
+  tryLogin(pin || '');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,520 @@
+{
+  "id": "sample-practice-game",
+  "source": "sample",
+  "title": "Practice Game (sample)",
+  "airDate": null,
+  "comments": "A small original practice game so you can test everything before downloading from J! Archive.",
+  "rounds": {
+    "J": {
+      "categories": [
+        {
+          "name": "PLANETS",
+          "comment": ""
+        },
+        {
+          "name": "KITCHEN SCIENCE",
+          "comment": ""
+        },
+        {
+          "name": "WORLD CAPITALS",
+          "comment": ""
+        },
+        {
+          "name": "ANIMAL GROUPS",
+          "comment": ""
+        },
+        {
+          "name": "INVENTIONS",
+          "comment": ""
+        },
+        {
+          "name": "WORDS WITHIN WORDS",
+          "comment": ""
+        }
+      ],
+      "clues": [
+        [
+          {
+            "text": "This planet is closest to the Sun",
+            "response": "Mercury",
+            "value": 200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Known for its rings, it is the second-largest planet",
+            "response": "Saturn",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Olympus Mons, the tallest volcano in the solar system, is on this planet",
+            "response": "Mars",
+            "value": 600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This planet spins on its side, with an axial tilt of about 98 degrees",
+            "response": "Uranus",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Its Great Red Spot is a storm larger than Earth",
+            "response": "Jupiter",
+            "value": 1000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "Water boils at 100 degrees on this temperature scale at sea level",
+            "response": "Celsius",
+            "value": 200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This leavening agent is sodium bicarbonate",
+            "response": "baking soda",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The browning of seared meat is named for this French chemist",
+            "response": "Maillard",
+            "value": 600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Yeast produces this gas, which makes bread rise",
+            "response": "carbon dioxide",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This protein in wheat flour gives dough its stretch",
+            "response": "gluten",
+            "value": 1000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "The capital of Japan",
+            "response": "Tokyo",
+            "value": 200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Canberra is the capital of this country",
+            "response": "Australia",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This capital of Kenya means \"place of cool waters\" in Maasai",
+            "response": "Nairobi",
+            "value": 600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The capital of Canada",
+            "response": "Ottawa",
+            "value": null,
+            "dd": true,
+            "media": []
+          },
+          {
+            "text": "This highest national capital sits in Bolivia",
+            "response": "La Paz",
+            "value": 1000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "A group of wolves",
+            "response": "a pack",
+            "value": 200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A group of fish swimming together",
+            "response": "a school",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A group of crows is called this \"of crows\"",
+            "response": "a murder",
+            "value": 600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A group of lions",
+            "response": "a pride",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A group of owls shares its name with this governing body",
+            "response": "a parliament",
+            "value": 1000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "Alexander Graham Bell patented this device in 1876",
+            "response": "the telephone",
+            "value": 200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The Wright brothers flew one of these at Kitty Hawk",
+            "response": "an airplane",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Johannes Gutenberg is credited with this movable-type machine",
+            "response": "the printing press",
+            "value": 600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Percy Spencer invented this kitchen appliance after a candy bar melted",
+            "response": "the microwave oven",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Tim Berners-Lee invented this system of linked pages in 1989",
+            "response": "the World Wide Web",
+            "value": 1000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "A pork product hides in \"hamburger\"",
+            "response": "ham",
+            "value": 200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "You can find a body of water in \"pondering\"",
+            "response": "pond",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A rodent hides in \"separate\"",
+            "response": "rat",
+            "value": 600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A metal hides in \"satin\"",
+            "response": "tin",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A large primate hides in \"grapevine\"",
+            "response": "ape",
+            "value": 1000,
+            "dd": false,
+            "media": []
+          }
+        ]
+      ]
+    },
+    "DJ": {
+      "categories": [
+        {
+          "name": "THE HUMAN BODY",
+          "comment": ""
+        },
+        {
+          "name": "MUSIC TERMS",
+          "comment": ""
+        },
+        {
+          "name": "GEOGRAPHY",
+          "comment": ""
+        },
+        {
+          "name": "MATH",
+          "comment": ""
+        },
+        {
+          "name": "ELEMENTS",
+          "comment": ""
+        },
+        {
+          "name": "BOOKS & AUTHORS",
+          "comment": ""
+        }
+      ],
+      "clues": [
+        [
+          {
+            "text": "The largest organ of the human body",
+            "response": "the skin",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The femur is found in this part of the body",
+            "response": "the thigh (leg)",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "These blood cells carry oxygen",
+            "response": "red blood cells",
+            "value": 1200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The stapes, the smallest bone, is located here",
+            "response": "the ear",
+            "value": 1600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This gland in the neck regulates metabolism",
+            "response": "the thyroid",
+            "value": 2000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "This Italian term means to play loudly",
+            "response": "forte",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A group of three notes played together",
+            "response": "a chord (triad)",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The number of lines on a standard musical staff",
+            "response": "five",
+            "value": null,
+            "dd": true,
+            "media": []
+          },
+          {
+            "text": "This term means gradually getting faster",
+            "response": "accelerando",
+            "value": 1600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A piece written for a solo instrument and orchestra",
+            "response": "a concerto",
+            "value": 2000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "The longest river in South America",
+            "response": "the Amazon",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This is the largest hot desert in the world",
+            "response": "the Sahara",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Mount Kilimanjaro is in this country",
+            "response": "Tanzania",
+            "value": 1200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The Strait of Gibraltar connects the Atlantic Ocean to this sea",
+            "response": "the Mediterranean",
+            "value": 1600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This country has the most time zones, counting its overseas territories",
+            "response": "France",
+            "value": 2000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "The number of sides on a hexagon",
+            "response": "six",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The square root of 144",
+            "response": "12",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The ratio of a circle's circumference to its diameter",
+            "response": "pi",
+            "value": 1200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "A triangle with no equal sides",
+            "response": "scalene",
+            "value": 1600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The only even prime number",
+            "response": "two",
+            "value": 2000,
+            "dd": false,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "Its chemical symbol is O",
+            "response": "oxygen",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The element with symbol Au",
+            "response": "gold",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This noble gas makes signs glow red-orange",
+            "response": "neon",
+            "value": 1200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "The lightest element",
+            "response": "hydrogen",
+            "value": 1600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Its symbol, W, comes from the German name wolfram",
+            "response": "tungsten",
+            "value": null,
+            "dd": true,
+            "media": []
+          }
+        ],
+        [
+          {
+            "text": "He wrote \"Romeo and Juliet\"",
+            "response": "William Shakespeare",
+            "value": 400,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Herman Melville wrote this novel about a white whale",
+            "response": "Moby-Dick",
+            "value": 800,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This author created the detective Hercule Poirot",
+            "response": "Agatha Christie",
+            "value": 1200,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "Mary Shelley wrote this novel subtitled \"The Modern Prometheus\"",
+            "response": "Frankenstein",
+            "value": 1600,
+            "dd": false,
+            "media": []
+          },
+          {
+            "text": "This Russian author wrote \"War and Peace\"",
+            "response": "Leo Tolstoy",
+            "value": 2000,
+            "dd": false,
+            "media": []
+          }
+        ]
+      ]
+    },
+    "FJ": {
+      "category": "FAMOUS LANDMARKS",
+      "comment": "",
+      "text": "Completed in 1889 for a world's fair, it was meant to stand for only 20 years",
+      "response": "the Eiffel Tower",
+      "media": []
+    }
+  }
+}

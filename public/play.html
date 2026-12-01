@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050f6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Jeopardy! Buzzer</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { height: 100%; background: var(--blue-ink); color: #fff; font-family: var(--font-ui); overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: max(10px, env(safe-area-inset-top)) 16px 10px; background: #030a52; }
+  header .name { font-weight: 700; font-size: 18px; text-transform: uppercase; letter-spacing: .04em; }
+  header .score { font-weight: 800; font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  header .score.neg { color: var(--red); }
+  main { flex: 1; display: flex; flex-direction: column; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); gap: 12px; min-height: 0; }
+  .info { text-align: center; font-size: 15px; opacity: .85; min-height: 20px; }
+  .cat { text-align: center; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: 15px; color: var(--gold); }
+
+  #buzz { flex: 1; border: none; border-radius: 28px; font-weight: 900; font-size: clamp(34px, 12vw, 64px); letter-spacing: .04em; text-transform: uppercase;
+    color: #fff; background: #1a2150; box-shadow: inset 0 -8px 0 rgba(0,0,0,.25); transition: background .08s, transform .05s; touch-action: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 180px; }
+  #buzz small { font-size: 16px; font-weight: 600; letter-spacing: .02em; text-transform: none; opacity: .85; max-width: 90%; }
+  #buzz.ready { background: #26348f; }
+  #buzz.open { background: #ffffff; color: var(--blue-ink); box-shadow: 0 0 40px rgba(255,255,255,.55), inset 0 -8px 0 rgba(0,0,0,.12); }
+  #buzz.in { background: var(--gold); color: var(--blue-ink); }
+  #buzz.locked, #buzz.early { background: #7d1b1b; }
+  #buzz.other { background: #2a2f45; color: #cfd3e6; }
+  #buzz.ok { background: #145c37; }
+  #buzz:active { transform: scale(.985); }
+
+  .panel { background: #0b1466; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .panel h2 { margin: 0; font-size: 20px; text-transform: uppercase; letter-spacing: .04em; }
+  .panel p { margin: 0; opacity: .85; line-height: 1.4; }
+  .big-input { width: 100%; font-size: 28px; padding: 14px; border-radius: 12px; border: 2px solid #2b3a9e; background: #fff; color: var(--ink); font-weight: 700; }
+  textarea.big-input { font-size: 22px; min-height: 120px; resize: none; }
+  .btn { border: none; border-radius: 12px; padding: 16px; font-size: 20px; font-weight: 800; background: var(--gold); color: var(--blue-ink); text-transform: uppercase; letter-spacing: .03em; }
+  .btn.secondary { background: #26348f; color: #fff; }
+  .quick { display: flex; gap: 8px; }
+  .quick button { flex: 1; border: none; border-radius: 10px; padding: 12px 4px; background: #26348f; color: #fff; font-weight: 700; font-size: 15px; }
+  .clock { font-size: 40px; font-weight: 900; text-align: center; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .clue { font-family: var(--font-clue); text-transform: uppercase; font-weight: 700; line-height: 1.35; font-size: 17px; text-align: center; }
+  .response-box { text-align: center; padding: 12px; border-radius: 12px; background: rgba(255,200,61,.12); border: 1px solid rgba(255,200,61,.5); color: var(--gold); font-weight: 700; }
+  .standings { display: flex; flex-direction: column; gap: 8px; }
+  .standings div { display: flex; justify-content: space-between; padding: 12px 14px; background: #0b1466; border-radius: 12px; font-weight: 700; font-size: 18px; }
+  .standings .me { outline: 2px solid var(--gold); }
+
+  #join { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px; gap: 16px; max-width: 460px; margin: 0 auto; width: 100%; }
+  #join h1 { margin: 0 0 8px; font-family: var(--font-board); font-size: 48px; text-align: center; letter-spacing: .02em; }
+  #join p { text-align: center; opacity: .8; margin: 0; }
+  .foot { display: flex; justify-content: space-between; font-size: 13px; opacity: .6; }
+  .foot a { color: inherit; }
+  #conn { display: none; background: var(--red); text-align: center; font-size: 13px; font-weight: 700; padding: 4px; }
+  body.offline #conn { display: block; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="conn">Reconnecting to the game…</div>
+
+<section id="join" class="hidden">
+  <h1>JEOPARDY!</h1>
+  <p>Enter your name to grab a podium.</p>
+  <input id="name" class="big-input" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name">
+  <button id="joinBtn" class="btn">Join game</button>
+</section>
+
+<section id="game" class="hidden" style="flex:1;display:flex;flex-direction:column;min-height:0">
+  <header><span class="name" id="myName"></span><span class="score" id="myScore">$0</span></header>
+  <main id="main"></main>
+</section>
+
+<script src="common.js"></script>
+<script>
+(() => {
+  const { money, esc, $, remaining, api, toast } = J;
+  const KEY = 'jeopardy.player.token';
+  let token = null;
+  try { token = localStorage.getItem(KEY); } catch {}
+  let state = null, conn = null, lastMainKey = '', earlyUntil = 0, buzzPending = false;
+  let finalDraft = '', finalSendTimer = null, wagerSentFor = null;
+
+  function showJoin(msg) {
+    $('#game').classList.add('hidden');
+    $('#join').classList.remove('hidden');
+    if (msg) toast(msg);
+    setTimeout(() => $('#name').focus(), 50);
+  }
+
+  async function join() {
+    const name = $('#name').value.trim();
+    if (!name) { toast('Enter your name first.', 'error'); return; }
+    try {
+      const r = await api('/api/join', { name, token });
+      token = r.token;
+      try { localStorage.setItem(KEY, token); } catch {}
+      start();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  $('#joinBtn').addEventListener('click', join);
+  $('#name').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+
+  function start() {
+    $('#join').classList.add('hidden');
+    $('#game').classList.remove('hidden');
+    conn && conn.close();
+    conn = J.connect({ role: 'player', token }, onState, (ok) => document.body.classList.toggle('offline', !ok));
+  }
+
+  function onState(v) {
+    if (v.kicked || !v.me) {
+      conn.close();
+      token = null;
+      try { localStorage.removeItem(KEY); } catch {}
+      showJoin('You were removed from the game. Join again if you like.');
+      return;
+    }
+    state = v;
+    render();
+  }
+
+  // ---------- buzzing ----------
+  async function buzz() {
+    if (!state || buzzPending) return;
+    const c = state.clue;
+    if (state.phase !== 'clue' || !c || c.dd || c.revealed || c.buzzer != null) return;
+    const payload = J.armTracker.payload(state);
+    buzzPending = true;
+    try {
+      const r = await api('/api/player/buzz', { token, ...payload });
+      if (r.reason === 'early' || r.reason === 'locked') {
+        earlyUntil = performance.now() + Math.max(250, (r.until || 0) - J.serverNow());
+        navigator.vibrate && navigator.vibrate(60);
+        render(true);
+        setTimeout(() => render(true), Math.max(260, (r.until || 0) - J.serverNow() + 20));
+      }
+    } catch (e) {
+      if (e.kicked) onState({ kicked: true });
+    } finally { buzzPending = false; }
+  }
+
+  // Gamepad / Joy-Con paired to this phone: any button buzzes
+  J.watchGamepads(() => { buzz(); });
+  // Keyboard (handy for testing on a laptop)
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); buzz(); }
+  });
+
+  // ---------- rendering ----------
+  const nameOf = (slot) => (state.players[slot] && state.players[slot].name) || `Player ${slot + 1}`;
+
+  function buzzerState() {
+    const v = state, c = v.clue, me = v.me;
+    if (v.phase !== 'clue' || !c) return { cls: '', label: 'Wait', sub: v.phase === 'board' ? `${v.control === me.slot ? 'You pick the next clue!' : 'Next clue coming up'}` : '' };
+    if (c.dd) return c.buzzer === me.slot ? { cls: 'in', label: 'Your Daily Double', sub: 'Answer out loud' } : { cls: 'other', label: 'Daily Double', sub: `${esc(nameOf(c.buzzer))} is answering` };
+    if (c.revealed) {
+      if (c.result && c.result.slot === me.slot) return c.result.correct ? { cls: 'ok', label: 'Correct!', sub: `+${money(c.value)}` } : { cls: 'locked', label: 'Incorrect', sub: '' };
+      return { cls: '', label: 'Wait', sub: '' };
+    }
+    if (c.buzzer === me.slot) return { cls: 'in', label: "You're in!", sub: 'Answer out loud' };
+    if (c.buzzer != null) return { cls: 'other', label: esc(nameOf(c.buzzer)), sub: 'rang in' };
+    if (me.tried) return { cls: 'locked', label: 'Locked out', sub: 'You already answered this clue' };
+    if (performance.now() < earlyUntil) return { cls: 'early', label: 'Too early!', sub: 'Wait for the buzzers to open' };
+    if (c.armed) return { cls: 'open', label: 'Buzz!', sub: '' };
+    if (c.timeUp) return { cls: '', label: "Time's up", sub: '' };
+    return { cls: 'ready', label: 'Get ready', sub: 'Buzz when the host opens the buzzers' };
+  }
+
+  function render(force) {
+    const v = state, me = v.me;
+    $('#myName').textContent = me.name || '';
+    const sc = $('#myScore');
+    sc.textContent = money(me.score);
+    sc.classList.toggle('neg', me.score < 0);
+
+    const main = $('#main');
+    let key, html;
+
+    if (v.phase === 'dd_wager' && me.ddTurn) {
+      key = `ddw:${v.clue.round}:${v.clue.col}:${v.clue.row}:${me.ddMax}`;
+      html = `<div class="panel"><h2>Daily Double!</h2><p class="cat">${esc(v.clue.category)}</p>
+        <p>You can wager $5 up to ${money(me.ddMax)}.</p>
+        <input id="wager" class="big-input" type="number" inputmode="numeric" min="5" max="${me.ddMax}" placeholder="Wager">
+        <div class="quick"><button data-w="${Math.min(me.ddMax, 1000)}">${money(Math.min(me.ddMax, 1000))}</button><button data-w="${Math.round(me.ddMax / 2)}">Half</button><button data-w="${me.ddMax}">True DD</button></div>
+        <button class="btn" id="sendWager">Lock in wager</button></div>`;
+    } else if (v.phase === 'dd_wager') {
+      key = 'ddwait';
+      html = `<div class="cat">${esc(v.clue.category)}</div><div id="buzz" class="other">Daily Double<small>${v.clue.ddPlayer != null ? esc(nameOf(v.clue.ddPlayer)) + ' is wagering' : ''}</small></div>`;
+    } else if (v.phase === 'final_category') {
+      const f = v.final;
+      if (!me.finalEligible) {
+        key = 'fj-out';
+        html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="cat">${esc(f.category)}</p><p>Only players with a positive score play Final Jeopardy! Enjoy the show.</p></div>`;
+      } else {
+        const mine = f.wagers[me.slot];
+        key = `fjw:${mine}:${me.finalMax}`;
+        html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="cat">${esc(f.category)}</p>
+          <p>Wager $0 up to ${money(me.finalMax)}. Nobody else sees it until it's revealed.</p>
+          ${mine != null ? `<div class="response-box">Locked in: ${money(mine)}. You can still change it.</div>` : ''}
+          <input id="wager" class="big-input" type="number" inputmode="numeric" min="0" max="${me.finalMax}" placeholder="Wager" value="${mine ?? ''}">
+          <div class="quick"><button data-w="0">$0</button><button data-w="${Math.floor(me.finalMax / 2)}">Half</button><button data-w="${me.finalMax}">All in</button></div>
+          <button class="btn" id="sendWager">${mine != null ? 'Update wager' : 'Lock in wager'}</button></div>`;
+      }
+    } else if (v.phase === 'final_clue') {
+      const f = v.final;
+      if (!me.finalEligible) {
+        key = 'fjc-out';
+        html = `<div class="panel"><h2>Final Jeopardy!</h2><p class="clue">${esc(f.text)}</p></div>`;
+      } else {
+        key = 'fjc';
+        html = `<div class="clock" id="clock"></div><div class="panel"><p class="cat">${esc(f.category)}</p><p class="clue">${esc(f.text)}</p>
+          <textarea id="answer" class="big-input" maxlength="200" placeholder="What is…" autocapitalize="sentences">${esc(finalDraft)}</textarea>
+          <p style="font-size:13px">Your response saves as you type. Whatever is here when time runs out counts.</p></div>`;
+      }
+    } else if (v.phase === 'final_judging' || v.phase === 'gameover') {
+      const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score)
+        .map((p) => `<div class="${p.slot === me.slot ? 'me' : ''}"><span>${esc(p.name)}</span><span>${money(p.score)}</span></div>`).join('');
+      key = `end:${v.phase}:${rows}:${v.final && v.final.responseShown}`;
+      html = `<div class="panel"><h2>${v.phase === 'gameover' ? 'Final scores' : 'Final Jeopardy!'}</h2>
+        ${v.final && v.final.responseShown ? `<div class="response-box">${esc(v.final.response)}</div>` : ''}</div><div class="standings">${rows}</div>`;
+    } else if (v.phase === 'lobby') {
+      key = `lobby:${v.game ? v.game.title : ''}`;
+      html = `<div class="panel"><h2>You're in!</h2><p>Waiting for the host to start the game${v.game ? `: <b>${esc(v.game.title)}</b>` : ''}.</p>
+        <p>When a clue is up, wait for the host to open the buzzers, then hit the big button. Ringing in too early locks you out for a moment.</p></div>
+        <div id="buzz" class="ready">Practice<small>Tap to test your buzzer</small></div>
+        <div class="foot"><a href="#" id="rename">Change name</a><a href="#" id="leave">Leave game</a></div>`;
+    } else {
+      const b = buzzerState();
+      const c = v.clue;
+      key = `buzz:${b.cls}:${b.label}:${b.sub}:${c ? c.category + c.value + (c.revealed ? c.response : '') : ''}`;
+      html = `<div class="cat">${c ? esc(c.category) + (c.value ? ' · ' + money(c.value) : '') : ''}</div>
+        <div id="buzz" class="${b.cls}">${b.label}<small>${b.sub}</small></div>
+        ${c && c.revealed ? `<div class="response-box">${esc(c.response)}</div>` : ''}`;
+    }
+
+    if (key !== lastMainKey || force) {
+      const focused = document.activeElement && document.activeElement.id;
+      main.innerHTML = html;
+      lastMainKey = key;
+      bind();
+      if (focused === 'answer' && $('#answer')) { const a = $('#answer'); a.focus(); a.setSelectionRange(a.value.length, a.value.length); }
+    }
+  }
+
+  function bind() {
+    const b = $('#buzz');
+    if (b) {
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (state.phase === 'lobby') { b.classList.add('open'); setTimeout(() => b.classList.remove('open'), 150); navigator.vibrate && navigator.vibrate(30); return; }
+        buzz();
+      });
+    }
+    document.querySelectorAll('[data-w]').forEach((q) => q.addEventListener('click', () => { $('#wager').value = q.dataset.w; }));
+    const sw = $('#sendWager');
+    if (sw) sw.addEventListener('click', async () => {
+      try {
+        await api('/api/player/wager', { token, amount: Number($('#wager').value) });
+        toast('Wager locked in', 'ok');
+      } catch (e) { toast(e.message, 'error'); }
+    });
+    const ans = $('#answer');
+    if (ans) ans.addEventListener('input', () => {
+      finalDraft = ans.value;
+      clearTimeout(finalSendTimer);
+      finalSendTimer = setTimeout(() => api('/api/player/final-answer', { token, text: finalDraft }).catch((e) => toast(e.message, 'error')), 300);
+    });
+    const leave = $('#leave');
+    if (leave) leave.addEventListener('click', async (e) => {
+      e.preventDefault();
+      if (!confirm('Leave the game and give up your podium?')) return;
+      try { await api('/api/player/leave', { token }); } catch {}
+    });
+    const rename = $('#rename');
+    if (rename) rename.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const n = prompt('New name', state.me.name || '');
+      if (n) api('/api/player/rename', { token, name: n }).catch((err) => toast(err.message, 'error'));
+    });
+  }
+
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!state) return;
+    const clock = $('#clock');
+    if (clock && state.final && state.final.answerEnds) clock.textContent = Math.ceil(remaining(state.final.answerEnds) / 1000) + 's';
+    // Clear "too early" when it expires
+    if (earlyUntil && performance.now() >= earlyUntil) { earlyUntil = 0; render(true); }
+  }
+  requestAnimationFrame(tick);
+
+  // Reset Final draft when a new game starts
+  setInterval(() => { if (state && state.phase !== 'final_clue') finalDraft = state.phase === 'final_judging' || state.phase === 'gameover' ? finalDraft : ''; }, 2000);
+
+  if (token) start(); else showJoin();
+})();
+</script>
+</body>
+</html>
