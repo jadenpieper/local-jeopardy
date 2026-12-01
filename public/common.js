@@ -234,27 +234,40 @@
 
   // Sound type -> file names in sounds/ (without extension), first match wins.
   const SOUND_FILES = {
-    dd: ['daily-double'], think: ['think'], intro: ['intro'], buzz: ['buzz'], timeup: ['time-up', 'timeup'],
+    dd: ['daily-double'], think: ['think'], intro: ['intro'], buzz: ['buzz'], timeup: ['time-up', 'times-up', 'timeup'],
     correct: ['correct'], wrong: ['wrong'], round: ['round'], final: ['final'], end: ['end'], clue: ['clue'],
   };
   const custom = {};   // file name -> AudioBuffer
   const playing = {};  // sound type -> handle with stop()
 
+  /**
+   * Load the audio files from the server's sounds/ folder. Returns a report for the TV to show:
+   * { ok, loaded: [names], failed: [names], unused: [names with no matching sound], error }.
+   */
   async function loadCustomSounds() {
+    const report = { ok: false, loaded: [], failed: [], unused: [], error: null };
     try {
       const r = await fetch('/sounds', { cache: 'no-store' });
-      if (!r.ok) return [];
+      if (!r.ok) { report.error = 'old-server'; return report; }
       const { files } = await r.json();
       const a = audio();
-      if (!a) return [];
+      if (!a) { report.error = 'no-audio'; return report; }
+      const known = new Set(Object.values(SOUND_FILES).flat());
+      for (const k of Object.keys(custom)) delete custom[k];
       await Promise.all(Object.entries(files || {}).map(async ([name, url]) => {
+        if (!known.has(name)) { report.unused.push(name); return; }
         try {
-          const buf = await (await fetch(url)).arrayBuffer();
-          custom[name] = await new Promise((res, rej) => a.decodeAudioData(buf, res, rej));
-        } catch (e) { console.warn('Could not load sound', url, e); }
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const buf = await res.arrayBuffer();
+          custom[name] = await new Promise((ok, bad) => a.decodeAudioData(buf, ok, bad));
+          report.loaded.push(name);
+        } catch (e) { console.warn('Could not load sound', url, e); report.failed.push(name); }
       }));
-      return Object.keys(custom);
-    } catch { return []; }
+      report.ok = true;
+    } catch (e) { report.error = String(e && e.message || e); }
+    report.loaded.sort(); report.failed.sort(); report.unused.sort();
+    return report;
   }
 
   function playBuffer(buffer) {

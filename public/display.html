@@ -158,7 +158,18 @@
     J.audio();
     document.documentElement.requestFullscreen?.().catch(() => {});
     $('#start').remove();
+    // Reload the sound files now that audio is allowed, and say which ones are in use.
+    J.loadCustomSounds().then(soundReport);
   });
+
+  function soundReport(r) {
+    if (r.error === 'old-server') return J.toast('Sound files are not available: the server is running an older version. Restart it with npm start, then reload this page.', 'error');
+    if (!r.ok) return J.toast(`Could not load sound files (${r.error}). Using built-in sounds.`, 'error');
+    if (!r.loaded.length && !r.failed.length && !r.unused.length) return J.toast('No sound files found in the sounds folder. Using built-in sounds.');
+    if (r.loaded.length) J.toast(`Using your sounds: ${r.loaded.join(', ')}`);
+    if (r.failed.length) J.toast(`These sound files could not be played: ${r.failed.join(', ')}`, 'error');
+    if (r.unused.length) J.toast(`Not used (check the file name): ${r.unused.join(', ')}`, 'error');
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'f' || e.key === 'F') {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
@@ -366,7 +377,7 @@
   const answerWindow = () => durations.answer || 5000;
   requestAnimationFrame(tick);
 
-  J.loadCustomSounds().then((names) => { if (names.length) console.log('Using your sound files:', names.join(', ')); });
+  J.loadCustomSounds().then((r) => console.log('Sound files:', r));
 
   J.connect({ role: 'display' }, (v) => {
     state = v;

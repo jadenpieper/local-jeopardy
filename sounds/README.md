@@ -12,12 +12,16 @@ Name each file after the sound it replaces. These formats work: `.mp3`, `.m4a`, 
 | `buzz.mp3` | A player rings in |
 | `correct.mp3` | The host marks a response correct (also in Final Jeopardy!) |
 | `wrong.mp3` | The host marks a response incorrect |
-| `time-up.mp3` | Time runs out: a player who rang in didn't answer before their countdown ended, nobody rang in, or Final Jeopardy! responses close. (`timeup.mp3` also works.) |
+| `time-up.mp3` | Time runs out: a player who rang in didn't answer before their countdown ended, nobody rang in, or Final Jeopardy! responses close. (`times-up.mp3` and `timeup.mp3` also work.) |
 | `round.mp3` | A new round starts |
 | `end.mp3` | The game ends |
 | `clue.mp3` | A clue appears (silent by default) |
 
 Any sound without a file uses the built-in one. After adding or changing files, reload the TV page.
+When you click the TV page to start, it briefly lists the sound files it's using, any it couldn't play,
+and any whose names it doesn't recognize.
+
+The files must be in the `sounds` folder on the computer that runs the server (`npm start`).
 
 Only use audio you have the right to use. Files in this folder are ignored by git, so they
 won't be pushed to GitHub with the rest of the project.
