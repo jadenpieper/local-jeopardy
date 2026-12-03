@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jeopardy! Host</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="/fonts.css">
 <style>
   :root { --bg: #0d1020; --panel: #161a2e; --panel2: #1e2340; --line: #2a3057; --text: #e9ecf8; --muted: #9aa2c7; }
   html, body { background: var(--bg); color: var(--text); font: 14px/1.4 var(--font-ui); min-height: 100%; }
@@ -100,6 +101,9 @@
   .grow:last-child { border-bottom: none; }
   .grow .gt { flex: 1; }
   .grow .gt small { display: block; color: var(--muted); }
+  .grow.played .gt b { opacity: .7; }
+  .pbadge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #23452f; color: #8ee6b0; vertical-align: 2px; }
+  .nextbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; }
   .grow.loaded { background: rgba(255,200,61,.08); }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
   .form-grid { display: grid; grid-template-columns: 1fr 140px; gap: 10px 14px; align-items: center; }
@@ -169,7 +173,7 @@
   const SPLIT_KEY = 'jeopardy.host.padSplit';
   let padSplit = {}; // baseKey -> true/false (host's choice); missing = auto-detect Joy-Con pairs
   try { padSplit = JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}'); } catch {}
-  let localGames = [], seasonCache = null, seasonGames = {}, modal = null;
+  let localGames = [], lastPlayed = null, nextBusy = false, seasonCache = null, seasonGames = {}, modal = null;
 
   const host = (action, body = {}) => api('/api/host/' + action, body, { 'X-Host-Pin': pin });
   const act = (action, body) => host(action, body).catch((e) => { toast(e.message, 'error'); throw e; });
@@ -305,7 +309,7 @@
     } else if (v.phase === 'clue') {
       const c = v.clue;
       let status, cls = '';
-      if (c.revealed && c.awaitJudge != null) { status = `${nameH(c.awaitJudge)} is checking their answer (right or wrong)`; cls = 'in'; }
+      if (c.awaitJudge != null) { status = `${nameH(c.awaitJudge)} is checking their answer (right or wrong)`; cls = 'in'; }
       else if (c.revealed) status = c.result ? `${nameH(c.result.slot)} was ${c.result.correct ? 'correct' : 'incorrect'}.` : 'Response revealed.';
       else if (c.buzzer != null) { status = `${nameH(c.buzzer)} ${c.dd ? 'is answering the Daily Double' : 'rang in'}${c.answerTimeUp ? ' · time\'s up! Judge them.' : ''}`; cls = 'in'; }
       else if (c.armed) { status = 'Buzzers OPEN'; cls = 'open'; }
@@ -531,6 +535,7 @@
         <label><b>Easier-to-read clues</b> (accessibility): shows clues and responses on the TV and phones as written, in normal capitalization instead of ALL CAPS. Names keep their capitals.</label><input id="sReadable" type="checkbox" ${s.readableText ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Max players</b> (podiums, 1–8). To lower it, remove players in the extra seats first.</label><input id="sMax" type="number" min="1" max="8" step="1" value="${state.players.length}">
         <label><b>Hostless mode</b>: no host needed. The player in control picks clues on their phone, buzzers open by themselves, and after answering the player presses again to see the response and says whether they were right (Joy-Con: quick press = right, hold = wrong). Final Jeopardy! is judged by each player, lowest score first.</label><input id="sHostless" type="checkbox" ${s.hostless ? 'checked' : ''} style="width:20px;height:20px">
+        <label><b>Hostless: keep the response hidden</b> until someone gets it right or everyone has tried. Only the player who answered sees it, on their phone; if they were wrong the buzzers reopen for the others.</label><input id="sHideResp" type="checkbox" ${s.hostlessHideResponse ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Easy Host Mode</b>: buzzers open by themselves as soon as a clue appears, so you don't have to press Open buzzers. Players get extra ring-in time to read the clue (about 2–15 seconds, by clue length). Good for casual play.</label><input id="sEasy" type="checkbox" ${s.easyHost ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Draw Final Jeopardy! responses</b>: players write their response with a finger on their phone, and the drawing is shown on the TV. Turn off to have them type instead. Takes effect when Final Jeopardy! starts.</label><input id="sDraw" type="checkbox" ${s.drawFinal ? 'checked' : ''} style="width:20px;height:20px">
         <label>Casual Final Jeopardy!: everyone plays. Below zero (−$x) may wager up to $x−1, so the best finish is −$1. At $0 you can't wager but still answer. Takes effect when Final Jeopardy! starts.</label><input id="sCasual" type="checkbox" ${s.casualFinal ? 'checked' : ''} style="width:20px;height:20px">
@@ -538,7 +543,7 @@
       <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
       $('#sSave').addEventListener('click', () => act('settings', {
         buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
-        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked, hostless: $('#sHostless').checked, readableText: $('#sReadable').checked, maxPlayers: +$('#sMax').value,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked, hostless: $('#sHostless').checked, hostlessHideResponse: $('#sHideResp').checked, readableText: $('#sReadable').checked, maxPlayers: +$('#sMax').value,
       }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
       $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
     }, { refreshOnState: false });
@@ -566,7 +571,7 @@
 
   // ---------- games ----------
   async function refreshGames() {
-    try { localGames = (await host('games')).games; } catch {}
+    try { const r = await host('games'); localGames = r.games; lastPlayed = r.lastPlayed; } catch {}
     if (modal && modal.kind === 'games') modal.refresh(true);
   }
 
@@ -576,12 +581,19 @@
     showModal('games', 'Games', (body) => {
       let html = `<div class="tabs"><button data-tab="local" class="${gamesTab === 'local' ? 'on' : ''}">On this laptop (${localGames.length})</button><button data-tab="archive" class="${gamesTab === 'archive' ? 'on' : ''}">Download from J! Archive</button></div>`;
       if (gamesTab === 'local') {
-        html += localGames.length ? `<div class="glist">${localGames.map((g) => `<div class="grow${state.game && state.game.file === g.file ? ' loaded' : ''}">
-          <div class="gt"><b>${esc(g.title)}</b><small>${g.error ? esc(g.error) : `${g.clues} clues${g.hasFinal ? ' + Final' : ''}${g.airDate ? ' · aired ' + esc(g.airDate) : ''} · ${esc(g.file)}`}</small></div>
+        // "Download the next game": the episode that aired after the last game you played.
+        const lp = localGames.find((g) => g.file === lastPlayed);
+        if (lp) {
+          html += `<div class="nextbar"><span>Last played: <b>${esc(lp.title)}</b></span>
+            ${lp.jarchiveId ? `<button class="primary" id="nextBtn" ${nextBusy ? 'disabled' : ''}>${nextBusy ? 'Finding the next game…' : 'Download the next game'}</button>` : '<span class="note">Not from J! Archive, so there is no next game.</span>'}</div>`;
+        }
+        html += localGames.length ? `<div class="glist">${localGames.map((g) => `<div class="grow${state.game && state.game.file === g.file ? ' loaded' : ''}${g.played ? ' played' : ''}">
+          <div class="gt"><b>${esc(g.title)}</b>${g.played ? ' <span class="pbadge">Played</span>' : ''}<small>${g.error ? esc(g.error) : `${g.clues} clues${g.hasFinal ? ' + Final' : ''}${g.airDate ? ' · aired ' + esc(g.airDate) : ''}${g.played ? ' · played ' + esc(new Date(g.playedAt).toLocaleDateString()) : ''} · ${esc(g.file)}`}</small></div>
+          ${g.error ? '' : `<button data-played="${esc(g.file)}" data-to="${g.played ? '' : '1'}" title="${g.played ? 'Mark as not played' : 'Mark as played'}">${g.played ? 'Unmark' : 'Mark played'}</button>`}
           ${g.error ? '' : `<button class="primary" data-load="${esc(g.file)}">${state.game && state.game.file === g.file ? 'Reload' : 'Load'}</button>`}
           <button data-del="${esc(g.file)}" title="Delete file">🗑</button></div>`).join('')}</div>`
           : `<div class="empty-msg">No games yet. Switch to <b>Download from J! Archive</b>.</div>`;
-        html += `<p class="note">Loading a game resets the scores and returns everyone to the lobby. Players stay joined.</p>`;
+        html += `<p class="note">Loading a game resets the scores and returns everyone to the lobby. Players stay joined. Games are marked played when they reach the final scores.</p>`;
       } else {
         html += `<div class="row"><label>Game id</label><input id="gid" type="number" placeholder="e.g. 8000" style="width:120px"><button class="primary" id="gidBtn">Download</button>
           <span class="note">The id is the number at the end of a J! Archive game link (showgame.php?game_id=<b>8000</b>).</span></div>
@@ -600,6 +612,21 @@
         if (state.round && !confirm('A game is in progress. Load this one and reset scores?')) return;
         act('load', { file: b.dataset.load }).then(() => { toast('Game loaded', 'ok'); closeModal(); }, () => {});
       }));
+      body.querySelectorAll('[data-played]').forEach((b) => b.addEventListener('click', async () => {
+        try { const r = await host('markPlayed', { file: b.dataset.played, played: !!b.dataset.to }); localGames = r.games; lastPlayed = r.lastPlayed; modal.refresh(true); }
+        catch (e) { toast(e.message, 'error'); }
+      }));
+      const nb = $('#nextBtn');
+      if (nb) nb.addEventListener('click', async () => {
+        nextBusy = true; modal.refresh(true);
+        try {
+          const r = await host('downloadNext', {});
+          localGames = r.games; lastPlayed = r.lastPlayed;
+          toast(`${r.alreadyHad ? 'Already downloaded' : 'Downloaded'}: ${r.title}`, 'ok');
+        } catch (e) { toast(e.message, 'error'); }
+        nextBusy = false;
+        if (modal && modal.kind === 'games') modal.refresh(true);
+      });
       body.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
         if (!confirm(`Delete ${b.dataset.del}?`)) return;
         try { localGames = (await host('deleteGame', { file: b.dataset.del })).games; modal.refresh(true); } catch (e) { toast(e.message, 'error'); }

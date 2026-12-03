@@ -27,6 +27,8 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const GAMES_DIR = path.join(ROOT, 'games');
 const DATA_DIR = path.join(ROOT, 'data');
 const SOUNDS_DIR = path.join(ROOT, 'sounds'); // your own sound files (see sounds/README.md)
+const FONTS_DIR = path.join(ROOT, 'fonts'); // your own font files (see fonts/README.md)
+const FONT_TYPES = { '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf' };
 const SOUND_TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 fs.mkdirSync(GAMES_DIR, { recursive: true });
@@ -68,13 +70,29 @@ function readGame(file) {
   return JSON.parse(fs.readFileSync(safeGameFile(file), 'utf8'));
 }
 
+// Which games have been played: { "jarchive-7141.json": { playedAt: ISO date } }. Kept in data/played.json.
+const PLAYED_FILE = path.join(DATA_DIR, 'played.json');
+let played = {};
+try { played = JSON.parse(fs.readFileSync(PLAYED_FILE, 'utf8')) || {}; } catch {}
+function setPlayed(file, isPlayed) {
+  const base = path.basename(safeGameFile(file));
+  if (isPlayed) played[base] = { playedAt: new Date().toISOString() };
+  else delete played[base];
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(PLAYED_FILE, JSON.stringify(played, null, 2)); }
+  catch (e) { console.error('Could not save played games:', e.message); }
+}
+function lastPlayedFile() {
+  return Object.entries(played).sort((a, b) => String(b[1].playedAt).localeCompare(String(a[1].playedAt)))
+    .map(([f]) => f).find((f) => fs.existsSync(path.join(GAMES_DIR, f))) || null;
+}
+
 function listLocalGames() {
   const out = [];
   for (const f of fs.readdirSync(GAMES_DIR)) {
     if (!f.endsWith('.json')) continue;
     try {
       const g = readGame(f);
-      out.push({ file: f, ...archive.summarize(g) });
+      out.push({ file: f, ...archive.summarize(g), jarchiveId: g.jarchiveId || null, played: !!played[f], playedAt: played[f] ? played[f].playedAt : null });
     } catch (e) {
       out.push({ file: f, title: f, error: 'Could not read: ' + e.message });
     }
@@ -129,7 +147,11 @@ function refreshConnected() {
   return before !== [...set].sort().join();
 }
 
-game.on('change', () => { broadcast(); saveSoon(); });
+game.on('change', () => {
+  broadcast(); saveSoon();
+  // A game that reaches the final scores counts as played.
+  if (game.s.phase === 'gameover' && game.gameFile && !played[game.gameFile]) setPlayed(game.gameFile, true);
+});
 game.on('host-change', () => { broadcast((c) => c.role === 'host'); saveSoon(); });
 
 setInterval(() => { for (const c of clients) { try { c.res.write(': ping\n\n'); } catch {} } }, 15000);
@@ -211,7 +233,22 @@ async function hostAction(action, b) {
     case 'finalJudge': if (game.settings.hostless) game.selfJudge(b.slot, !!b.correct); else game.finalJudge(b.slot, !!b.correct); return {};
     case 'selfJudge': game.selfJudge(b.slot, !!b.correct); return {}; // hostless: on behalf of a player (Joy-Con on this laptop, or an override)
     case 'finalShowResponse': game.finalShowResponse(); return {};
-    case 'games': return { games: listLocalGames() };
+    case 'games': return { games: listLocalGames(), lastPlayed: lastPlayedFile() };
+    case 'markPlayed': setPlayed(b.file, !!b.played); return { games: listLocalGames(), lastPlayed: lastPlayedFile() };
+    case 'downloadNext': {
+      // The game that aired after b.file (default: the last game played, else the loaded game).
+      const from = b.file || lastPlayedFile() || game.gameFile;
+      if (!from) throw new GameError('Play a game first, or pick one to start from.');
+      const src = readGame(from);
+      if (archiveQueue.busy) throw new GameError('A download is already running. Try again in a moment.');
+      archiveQueue.busy = true;
+      try {
+        const have = (id) => { try { return readGame(`jarchive-${id}.json`); } catch { return null; } };
+        const r = await archive.findNextGame(src, GAMES_DIR, have).catch((e) => { throw new GameError(e.message); });
+        const file = `${r.game.id}.json`;
+        return { file, title: r.game.title, airDate: r.game.airDate, alreadyHad: r.alreadyHad, from, games: listLocalGames(), lastPlayed: lastPlayedFile() };
+      } finally { archiveQueue.busy = false; }
+    }
     case 'deleteGame': {
       const f = safeGameFile(b.file);
       if (path.basename(f) === game.gameFile) throw new GameError('That game is currently loaded.');
@@ -300,6 +337,44 @@ function serveFinalDrawing(res, slot, url) {
   res.end(buf);
 }
 
+// Font files in fonts/ become CSS fonts the pages use:
+//   a name containing "parody" (Gyparody / Geoparody) or starting with "board" -> the board font (categories, $ values, names)
+//   a name containing "korinna" or starting with "clue"                      -> the clue font
+// Names with heavy/bold/black/hv/bd get weight 700, others 400.
+function fontsCss(res) {
+  fs.readdir(FONTS_DIR, (err, names) => {
+    const rules = [];
+    for (const n of err ? [] : names.sort()) {
+      const ext = path.extname(n).toLowerCase();
+      if (!FONT_TYPES[ext]) continue;
+      const base = path.basename(n, ext).toLowerCase();
+      const family = /parody/.test(base) || base.startsWith('board') ? 'Board Font' : /korinna/.test(base) || base.startsWith('clue') ? 'Clue Font' : null;
+      if (!family) continue;
+      const weight = /heavy|bold|black|(^|[^a-z])(hv|bd)([^a-z]|$)/.test(base) ? 700 : 400;
+      const fmt = { '.woff2': 'woff2', '.woff': 'woff', '.ttf': 'truetype', '.otf': 'opentype' }[ext];
+      rules.push(`@font-face { font-family: '${family}'; src: url('/fonts/${encodeURIComponent(n)}') format('${fmt}'); font-weight: ${weight}; font-display: swap; }`);
+    }
+    // If only one weight was supplied, use it for bold text too.
+    for (const fam of ['Board Font', 'Clue Font']) {
+      const mine = rules.filter((r) => r.includes(`'${fam}'`));
+      if (mine.length === 1 && /font-weight: 400/.test(mine[0])) rules.push(mine[0].replace('font-weight: 400', 'font-weight: 700'));
+    }
+    const body = `/* Generated from the fonts folder (${rules.length} rule${rules.length === 1 ? '' : 's'}) */\n${rules.join('\n')}\n`;
+    res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(body);
+  });
+}
+
+function serveFont(res, name) {
+  const ext = path.extname(name).toLowerCase();
+  if (!FONT_TYPES[ext] || !/^[\w .()-]+\.[a-z0-9]+$/i.test(name)) { res.writeHead(404); return res.end(); }
+  fs.readFile(path.join(FONTS_DIR, name), (err, buf) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': FONT_TYPES[ext], 'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
+    res.end(buf);
+  });
+}
+
 // The game only plays intro music (and offers Skip intro) when there's a sounds/intro file.
 game.introAvailable = () => {
   try { return fs.readdirSync(SOUNDS_DIR).some((n) => path.basename(n, path.extname(n)).toLowerCase() === 'intro' && SOUND_TYPES[path.extname(n).toLowerCase()]); }
@@ -359,6 +434,9 @@ const server = http.createServer(async (req, res) => {
     const sigM = url.pathname.match(/^\/sig\/(\d+)$/);
     if (sigM) return serveSig(res, Number(sigM[1]));
     if (url.pathname === '/sounds') return listSounds(res);
+    if (url.pathname === '/fonts.css') return fontsCss(res);
+    const fontM = url.pathname.match(/^\/fonts\/([^/]+)$/);
+    if (fontM) return serveFont(res, decodeURIComponent(fontM[1]));
     const sndM = url.pathname.match(/^\/sounds\/([^/]+)$/);
     if (sndM) return serveSound(res, decodeURIComponent(sndM[1]));
     const fdM = url.pathname.match(/^\/final-drawing\/(\d+)$/);

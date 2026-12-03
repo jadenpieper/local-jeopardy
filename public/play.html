@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Jeopardy! Buzzer</title>
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="/fonts.css">
 <style>
   html, body { height: 100%; background: var(--blue-ink); color: #fff; font-family: var(--font-ui); overscroll-behavior: none; }
   body { display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -45,6 +46,12 @@
   .response-box { text-align: center; padding: 12px; border-radius: 12px; background: rgba(255,200,61,.12); border: 1px solid rgba(255,200,61,.5); color: var(--gold); font-weight: 700; }
   .standings { display: flex; flex-direction: column; gap: 8px; }
   .judge { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .judge .btn { position: relative; overflow: hidden; transition: opacity .2s; }
+  .judge .btn:disabled { opacity: .45; }
+  /* While waiting, a bar fills across each button; they work once it's full. */
+  .judge.waiting .btn::after { content: ''; position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: rgba(255,255,255,.85);
+    transform-origin: left; animation: judgeWait var(--wait) linear both; }
+  @keyframes judgeWait { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .btn.good { background: #1b7a47; color: #fff; }
   .btn.bad { background: #a12b2b; color: #fff; }
   .myans { text-align: center; font-size: 22px; font-weight: 800; text-transform: uppercase; }
@@ -52,8 +59,8 @@
   .pick-title { text-align: center; margin: 0; color: var(--gold); }
   .pickboard { display: grid; gap: 4px; flex: 1; }
   .pcol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .pcat { font-size: 10px; font-weight: 800; text-transform: uppercase; text-align: center; min-height: 3.6em; display: flex; align-items: center; justify-content: center; background: #0b1466; border-radius: 6px; padding: 3px; overflow-wrap: anywhere; }
-  .pval { flex: 1; min-height: 44px; border: none; border-radius: 6px; background: #1a2bb5; color: var(--gold); font-weight: 900; font-size: 17px; }
+  .pcat { font-family: var(--font-board); font-size: 10px; font-weight: 800; text-transform: uppercase; text-align: center; min-height: 3.6em; display: flex; align-items: center; justify-content: center; background: #0b1466; border-radius: 6px; padding: 3px; overflow-wrap: anywhere; }
+  .pval { flex: 1; min-height: 44px; border: none; border-radius: 6px; background: #1a2bb5; color: var(--gold); font-family: var(--font-board); font-weight: 900; font-size: 17px; }
   .pval:disabled { background: #0a1150; }
   .standings div { display: flex; justify-content: space-between; padding: 12px 14px; background: #0b1466; border-radius: 12px; font-weight: 700; font-size: 18px; }
   .standings .me { outline: 2px solid var(--gold); }
@@ -334,7 +341,10 @@
 
   // ---------- rendering ----------
   const nameOf = (slot) => J.nameHtml(state.players[slot]);
-  const judgeButtons = () => `<div class="judge"><button class="btn good" id="judgeRight">✓ I was right</button><button class="btn bad" id="judgeWrong">✗ I was wrong</button></div>
+  // Right/wrong buttons start disabled for a moment (waitMs, from the server) so a quick extra tap can't judge by accident.
+  const judgeButtons = (waitMs = 0) => `<div class="judge${waitMs > 0 ? ' waiting' : ''}" data-wait="${Math.round(waitMs)}" style="--wait:${Math.round(waitMs)}ms">
+      <button class="btn good" id="judgeRight" ${waitMs > 0 ? 'disabled' : ''}>✓ I was right</button>
+      <button class="btn bad" id="judgeWrong" ${waitMs > 0 ? 'disabled' : ''}>✗ I was wrong</button></div>
     <p class="note">With a Joy-Con: quick press = right, hold = wrong.</p>`;
   async function selfJudge(correct) {
     try { await api('/api/player/judge', { token, correct }); } catch (e) { toast(e.message, 'error'); }
@@ -345,8 +355,8 @@
     if (v.phase !== 'clue' || !c) return { cls: '', label: 'Wait', sub: v.phase === 'board' ? `${v.control === me.slot ? 'You pick the next clue!' : 'Next clue coming up'}` : '' };
     const hl = v.hostless;
     if (c.dd && !c.revealed) return c.buzzer === me.slot ? { cls: 'in', label: 'Your Daily Double', sub: hl ? 'Answer out loud, then tap to see the response' : 'Answer out loud' } : { cls: 'other', label: 'Daily Double', sub: `${nameOf(c.buzzer)} is answering` };
+    if (c.awaitJudge != null && c.awaitJudge !== me.slot) return { cls: 'other', label: 'Judging…', sub: `${nameOf(c.awaitJudge)} is checking their answer` };
     if (c.revealed) {
-      if (c.awaitJudge != null && c.awaitJudge !== me.slot) return { cls: 'other', label: 'Judging…', sub: `${nameOf(c.awaitJudge)} is checking their answer` };
       if (c.result && c.result.slot === me.slot) return c.result.correct ? { cls: 'ok', label: 'Correct!', sub: `+${money(c.value)}` } : { cls: 'locked', label: 'Incorrect', sub: '' };
       return { cls: '', label: 'Wait', sub: '' };
     }
@@ -432,7 +442,7 @@
       html = `<div class="panel"><h2>Your turn!</h2><p>Your response is on the TV now.</p>${mine}
         <div class="response-box"><small>Correct response (only you can see this)</small><br>${esc(f.response)}</div>
         <p>Were you right? Everyone sees your wager once you answer.</p>
-        ${judgeButtons()}</div>`;
+        ${judgeButtons(f.judgeIn)}</div>`;
     } else if (v.phase === 'final_judging' || v.phase === 'gameover') {
       const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score)
         .map((p) => `<div class="${p.slot === me.slot ? 'me' : ''}"><span>${J.nameHtml(p)}</span><span>${money(p.score)}</span></div>`).join('');
@@ -452,9 +462,10 @@
       // Hostless: I revealed the response; now I say whether I was right.
       const c = v.clue;
       key = `judge:${c.round}:${c.col}:${c.row}`;
+      const hidden = !c.revealed;
       html = `<div class="cat">${esc(c.category)} · ${money(c.value)}</div>
-        <div class="panel"><div class="response-box"><small>Correct response</small><br>${esc(c.response)}</div>
-        <p>Were you right?</p>${judgeButtons()}</div>`;
+        <div class="panel"><div class="response-box"><small>Correct response${hidden ? ' (only you can see this)' : ''}</small><br>${esc(c.response)}</div>
+        <p>Were you right?${hidden ? ' If not, the others get a chance.' : ''}</p>${judgeButtons(c.judgeIn)}</div>`;
     } else if (v.hostless && v.phase === 'board' && v.board && (v.control === me.slot || v.control == null)) {
       // Hostless: I'm in control, so I pick the next clue.
       const bd = v.board;
@@ -500,6 +511,8 @@
       } catch (e) { toast(e.message, 'error'); }
     });
     const jr = $('#judgeRight'), jw = $('#judgeWrong');
+    const jbox = $('.judge.waiting');
+    if (jbox) setTimeout(() => { jbox.classList.remove('waiting'); jr.disabled = false; jw.disabled = false; }, +jbox.dataset.wait + 150);
     if (jr) jr.addEventListener('click', () => selfJudge(true));
     if (jw) jw.addEventListener('click', () => selfJudge(false));
     const sg = $('#startGame');

@@ -7,3 +7,5 @@ games/*
 # Your own sound files (see sounds/README.md)
 sounds/*
 !sounds/README.md
+fonts/*
+!fonts/README.md

@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="/fonts.css">
 <style>
   html, body { height: 100%; background: #000; color: var(--white); overflow: hidden; }
   body { font-family: var(--font-board); cursor: none; }
@@ -148,6 +149,7 @@
 </div>
 
 <script src="common.js"></script>
+<script src="keepawake.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" async></script>
 <script>
 (() => {
@@ -162,6 +164,10 @@
     $('#start').remove();
     // Reload the sound files now that audio is allowed, and say which ones are in use.
     J.loadCustomSounds().then(soundReport);
+    // Keep the screen from dimming while the game is on.
+    KeepAwake.start().then((mode) => {
+      if (mode === 'none') J.toast("This browser won't keep the screen awake. Turn off screen dimming/sleep in the TV computer's power settings.", 'error');
+    });
   });
 
   function soundReport(r) {

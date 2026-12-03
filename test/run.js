@@ -227,12 +227,13 @@ test('intro music plays at the start only when there is an intro file, and the h
 
 function hostlessGame() {
   const { g, a, b, c } = newGame({ hostless: true, answerWindowMs: 5000 });
-  g.delays = { board: 30, nobody: 30, round: 30, fjClue: 30, fjNext: 30, fjEnd: 30 };
+  g.delays = { board: 30, nobody: 30, round: 30, fjClue: 30, fjNext: 30, fjEnd: 30, judge: 0 };
   return { g, a, b, c };
 }
 
-test('hostless: player in control picks, rings in, reveals with a second press, judges themselves', async () => {
+test('hostless (response shown right away): player in control picks, rings in, reveals with a second press, judges themselves', async () => {
   const { g } = hostlessGame();
+  g.updateSettings({ hostlessHideResponse: false });
   assert.throws(() => newGame().g.playerSelect(0, 0, 0), /host picks/);
   g.playerStart();
   g.setControl(0);
@@ -270,6 +271,61 @@ test('hostless: player in control picks, rings in, reveals with a second press, 
   assert.strictEqual(g.s.control, 1);
   await sleep(60);
   assert.strictEqual(g.s.phase, 'board');
+});
+
+test('hostless (default): response stays hidden until someone is right or everyone has tried', async () => {
+  const { g } = hostlessGame();
+  assert.strictEqual(g.settings.hostlessHideResponse, true, 'on by default');
+  g.start();
+  g.setControl(0);
+  g.playerSelect(0, 0, 0);
+  const c = g.s.clue;
+  const ringIn = async (slot) => { g.buzz(slot, c.armSeq, 100); await sleep(40); c.buzzAt -= 1000; return g.buzz(slot, c.armSeq, 0).reason; };
+
+  assert.strictEqual(await ringIn(1), 'revealed');
+  assert.strictEqual(c.revealed, false, 'not on the TV');
+  assert.strictEqual(g.view('display').clue.response, null);
+  assert.strictEqual(g.view('player', 2).clue.response, null, 'other players cannot see it');
+  assert.strictEqual(g.view('player', 1).clue.response, c.response, 'the answerer sees it on their phone');
+  g.selfJudge(1, false);
+  assert.strictEqual(g.s.players[1].score, -200);
+  assert.strictEqual(c.armed, true, 'buzzers reopen for the others');
+  assert.strictEqual(c.revealed, false);
+  assert.strictEqual(g.buzz(1, c.armSeq, 0).ok, false, 'Bob is out');
+
+  assert.strictEqual(await ringIn(2), 'revealed');
+  g.selfJudge(2, true);
+  assert.strictEqual(g.s.players[2].score, 200);
+  assert.strictEqual(c.revealed, true, 'right answer shows it on the TV');
+  assert.strictEqual(g.view('display').clue.response, c.response);
+  await sleep(60);
+  assert.strictEqual(g.s.phase, 'board');
+
+  // Everyone wrong: shown on the TV after the last one.
+  g.playerSelect(2, 1, 0);
+  const d = g.s.clue;
+  for (const slot of [0, 1, 2]) {
+    g.buzz(slot, d.armSeq, 100); await sleep(40); d.buzzAt -= 1000; g.buzz(slot, d.armSeq, 0);
+    assert.strictEqual(d.revealed, false);
+    g.selfJudge(slot, false);
+  }
+  assert.strictEqual(d.revealed, true, 'all wrong: shown on the TV');
+  assert.deepStrictEqual(d.result, { slot: 2, correct: false });
+});
+
+test('hostless: right/wrong only counts a moment after the response appears', async () => {
+  const { g } = hostlessGame();
+  g.delays.judge = 80;
+  g.start();
+  g.setControl(0);
+  g.playerSelect(0, 0, 0);
+  const c = g.s.clue;
+  g.buzz(1, c.armSeq, 100); await sleep(40); c.buzzAt -= 1000; g.buzz(1, c.armSeq, 0);
+  assert.ok(g.view('player', 1).clue.judgeIn > 0, 'phone is told to wait');
+  assert.throws(() => g.selfJudge(1, true), /Hang on/);
+  await sleep(100);
+  g.selfJudge(1, true);
+  assert.strictEqual(g.s.players[1].score, 200);
 });
 
 test('hostless: nobody rings in, Daily Double, and the round moves on by itself', async () => {
@@ -571,6 +627,45 @@ test('serialize / restore round-trips', () => {
   assert.strictEqual(g2.s.phase, 'clue');
   assert.strictEqual(g2.s.players[0].name, 'Ann');
   assert.strictEqual(g2.slotForToken(g.s.players[2].token), 2);
+});
+
+test('download next game: skips missing and older games, takes the first that aired later', async () => {
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jnext-'));
+  const page = (date) => fixture('current-layout.html').replace(/<h1>[^<]*<\/h1>/, `<h1>Show #1 - ${date}</h1>`);
+  const pages = {
+    101: '<html><body>This game is not archived yet.</body></html>',
+    102: page('Monday, January 1, 2024'), // older: a rerun / out-of-order id
+    103: page('Tuesday, March 5, 2024'),
+  };
+  const asked = [];
+  const realFetch = global.fetch;
+  global.fetch = async (url) => {
+    const id = Number(String(url).match(/game_id=(\d+)/)[1]);
+    asked.push(id);
+    return { ok: true, status: 200, text: async () => pages[id] || '' };
+  };
+  try {
+    const r = await archive.findNextGame({ jarchiveId: 100, airDate: '2024-03-01' }, dir, () => null, { delayMs: 0 });
+    assert.strictEqual(r.game.jarchiveId, 103);
+    assert.strictEqual(r.alreadyHad, false);
+    assert.ok(fs.existsSync(path.join(dir, 'jarchive-103.json')), 'saved');
+    assert.ok(!fs.existsSync(path.join(dir, 'jarchive-102.json')), 'older game not saved');
+    assert.deepStrictEqual(asked, [101, 102, 103]);
+
+    // Already on disk: no download.
+    asked.length = 0;
+    const have = (id) => (id === 101 ? { id: 'jarchive-101', jarchiveId: 101, airDate: '2024-03-04', title: 'x' } : null);
+    const r2 = await archive.findNextGame({ jarchiveId: 100, airDate: '2024-03-01' }, dir, have, { delayMs: 0 });
+    assert.strictEqual(r2.alreadyHad, true);
+    assert.strictEqual(r2.game.jarchiveId, 101);
+    assert.deepStrictEqual(asked, []);
+
+    await assert.rejects(archive.findNextGame({ jarchiveId: 100, airDate: '2025-01-01' }, dir, () => null, { delayMs: 0, tries: 3 }), /Couldn't find the game that aired after/);
+    await assert.rejects(archive.findNextGame({ airDate: '2024-01-01' }, dir), /Only games downloaded from J! Archive/);
+  } finally {
+    global.fetch = realFetch;
+  }
 });
 
 // ---------- controllers (public/common.js) ----------
