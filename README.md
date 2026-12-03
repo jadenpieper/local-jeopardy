@@ -132,7 +132,8 @@ To use your own sounds, put audio files in the `sounds/` folder with names like 
 
 ## Settings and options
 
-- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), Easy Host Mode (off by default), Hostless mode (off by default) and Max players.
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), Easy Host Mode (off by default), Hostless mode (off by default), Max players, and **Easier-to-read clues** (off by default).
+- **Easier-to-read clues** is an accessibility setting: clues and responses appear on the TV and phones as written, in normal capitalization instead of ALL CAPS. Games from J! Archive keep their original capitalization, so names stay capitalized.
 - A player's **Edit** button in the host console can also switch a drawn name back to the typed one.
 - **Max players** in Settings changes the number of podiums (1–8). To lower it, remove the players in the extra seats first.
 - Environment variables:

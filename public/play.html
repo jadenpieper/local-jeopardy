@@ -40,6 +40,7 @@
   .quick { display: flex; gap: 8px; }
   .quick button { flex: 1; border: none; border-radius: 10px; padding: 12px 4px; background: #26348f; color: #fff; font-weight: 700; font-size: 15px; }
   .clock { font-size: 40px; font-weight: 900; text-align: center; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .readable .clue, .readable .myans { text-transform: none; }
   .clue { font-family: var(--font-clue); text-transform: uppercase; font-weight: 700; line-height: 1.35; font-size: 17px; text-align: center; }
   .response-box { text-align: center; padding: 12px; border-radius: 12px; background: rgba(255,200,61,.12); border: 1px solid rgba(255,200,61,.5); color: var(--gold); font-weight: 700; }
   .standings { display: flex; flex-direction: column; gap: 8px; }
@@ -360,6 +361,7 @@
 
   function render(force) {
     const v = state, me = v.me;
+    document.body.classList.toggle('readable', !!v.readableText);
     const myP = v.players[me.slot];
     const myNameHtml = J.nameHtml(myP);
     if ($('#myName').dataset.h !== myNameHtml) { $('#myName').innerHTML = myNameHtml; $('#myName').dataset.h = myNameHtml; }

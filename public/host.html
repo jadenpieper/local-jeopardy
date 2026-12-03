@@ -528,6 +528,7 @@
         <label>Buzz fairness window (ms). Higher is fairer on slow Wi-Fi but feels less snappy.</label><input id="sCol" type="number" min="0" max="1000" step="10" value="${s.buzzCollectMs}">
         <label>Final Jeopardy! think time (seconds)</label><input id="sFin" type="number" min="5" max="300" value="${s.finalAnswerMs / 1000}">
         <label>Reopen buzzers automatically after a wrong answer</label><input id="sRe" type="checkbox" ${s.autoRearm ? 'checked' : ''} style="width:20px;height:20px">
+        <label><b>Easier-to-read clues</b> (accessibility): shows clues and responses on the TV and phones as written, in normal capitalization instead of ALL CAPS. Names keep their capitals.</label><input id="sReadable" type="checkbox" ${s.readableText ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Max players</b> (podiums, 1–8). To lower it, remove players in the extra seats first.</label><input id="sMax" type="number" min="1" max="8" step="1" value="${state.players.length}">
         <label><b>Hostless mode</b>: no host needed. The player in control picks clues on their phone, buzzers open by themselves, and after answering the player presses again to see the response and says whether they were right (Joy-Con: quick press = right, hold = wrong). Final Jeopardy! is judged by each player, lowest score first.</label><input id="sHostless" type="checkbox" ${s.hostless ? 'checked' : ''} style="width:20px;height:20px">
         <label><b>Easy Host Mode</b>: buzzers open by themselves as soon as a clue appears, so you don't have to press Open buzzers. Players get extra ring-in time to read the clue (about 2–15 seconds, by clue length). Good for casual play.</label><input id="sEasy" type="checkbox" ${s.easyHost ? 'checked' : ''} style="width:20px;height:20px">
@@ -537,7 +538,7 @@
       <span class="spacer" style="flex:1"></span><button id="sForget">Forget host PIN on this browser</button></div>`;
       $('#sSave').addEventListener('click', () => act('settings', {
         buzzWindowMs: +$('#sWin').value * 1000, answerWindowMs: +$('#sAns').value * 1000, earlyLockoutMs: +$('#sLock').value,
-        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked, hostless: $('#sHostless').checked, maxPlayers: +$('#sMax').value,
+        buzzCollectMs: +$('#sCol').value, finalAnswerMs: +$('#sFin').value * 1000, autoRearm: $('#sRe').checked, casualFinal: $('#sCasual').checked, easyHost: $('#sEasy').checked, drawFinal: $('#sDraw').checked, hostless: $('#sHostless').checked, readableText: $('#sReadable').checked, maxPlayers: +$('#sMax').value,
       }).then(() => { toast('Settings saved', 'ok'); closeModal(); }, () => {}));
       $('#sForget').addEventListener('click', () => { try { localStorage.removeItem(PIN_KEY); } catch {} location.reload(); });
     }, { refreshOnState: false });

@@ -37,6 +37,8 @@
   .clue-meta { position: absolute; top: 2.4vh; left: 3vw; right: 3vw; display: flex; justify-content: space-between; align-items: baseline;
     font-weight: 700; text-transform: uppercase; font-size: 3vh; letter-spacing: .03em; text-shadow: .2vh .2vh 0 #000; opacity: .92; }
   .clue-meta .val { color: var(--gold); }
+  /* Accessibility setting: clues and responses as written, not in all caps */
+  .readable .clue-text, .readable .response, .readable .spot .ans { text-transform: none; letter-spacing: normal; }
   .clue-text { font-family: var(--font-clue); font-weight: 700; text-transform: uppercase; line-height: 1.32;
     text-shadow: .45vh .45vh 0 #000; width: 100%; max-height: 52vh; overflow: hidden; display: flex; align-items: center; justify-content: center; }
   .clue-text.with-response { max-height: 40vh; }
@@ -308,6 +310,7 @@
   }
 
   function render(v) {
+    document.body.classList.toggle('readable', !!v.readableText);
     let html;
     switch (v.phase) {
       case 'lobby': html = lobbyHtml(v); break;

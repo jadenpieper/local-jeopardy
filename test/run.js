@@ -347,6 +347,13 @@ test('hostless: host console does not show where the Daily Doubles are', () => {
   assert.strictEqual(marked(g.view('display')), 0);
 });
 
+test('easier-to-read clues setting reaches every screen', () => {
+  const { g } = newGame();
+  assert.strictEqual(g.view('display').readableText, false, 'off by default');
+  g.updateSettings({ readableText: true });
+  for (const v of [g.view('display'), g.view('host'), g.view('player', 0)]) assert.strictEqual(v.readableText, true);
+});
+
 test('max players can be changed; seats with players cannot be removed', () => {
   const { g } = newGame();
   g.updateSettings({ maxPlayers: 5 });
