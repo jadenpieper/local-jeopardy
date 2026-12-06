@@ -333,6 +333,7 @@
       const ct = $('#cluetext');
       if (ct) fitText(ct, window.innerHeight * 0.085, window.innerHeight * 0.03);
       if ($('#qr')) { qrFor = null; drawQr(v.joinUrl); }
+      KeepAwake.nudge();
     }
     if (v.phase === 'board') lastRoundShown = v.round;
     const sh = scoresHtml(v);

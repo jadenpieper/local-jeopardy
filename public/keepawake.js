@@ -10,8 +10,9 @@
   async function requestLock() {
     if (!('wakeLock' in navigator) || !window.isSecureContext) return false;
     try {
-      lock = await navigator.wakeLock.request('screen');
-      lock.addEventListener('release', () => { lock = null; });
+      const l = await navigator.wakeLock.request('screen');
+      l.addEventListener('release', () => { if (lock === l) lock = null; });
+      lock = l;
       return true;
     } catch { return false; }
   }
@@ -47,5 +48,26 @@
     if (mode === 'video' && video && video.paused) video.play().catch(() => {});
   });
 
-  window.KeepAwake = { start, get mode() { return mode; } };
+  // Renew the keep-awake request: take a fresh wake lock, or restart the video so the browser
+  // re-registers it with the OS. Called whenever the TV screen changes (a new clue, back from a
+  // break), in case the OS or browser quietly dropped the old one while the game sat idle.
+  let lastNudge = 0;
+  async function nudge() {
+    if (mode === 'none' || document.visibilityState !== 'visible') return;
+    const now = Date.now();
+    if (now - lastNudge < 5000) return;
+    lastNudge = now;
+    if (mode === 'wakelock') {
+      const old = lock;
+      if (await requestLock() && old) old.release().catch(() => {});
+    } else if (mode === 'video' && video) {
+      video.pause();
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    }
+  }
+  // Also renew every few minutes while nothing is happening.
+  setInterval(nudge, 4 * 60 * 1000);
+
+  window.KeepAwake = { start, nudge, get mode() { return mode; } };
 })();

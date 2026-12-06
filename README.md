@@ -145,7 +145,13 @@ The game uses built-in fonts. To get the classic board look, download **Geoparod
 
 ## Keeping the TV awake
 
-When you click the TV page to start, it asks the browser to keep the screen on. If the TV page is opened at `http://localhost:3000/display` (on the server computer), the browser's wake lock is used. Over the network it plays a tiny invisible video loop, which most browsers treat as "watching a video". If the screen still dims, turn off screen dimming and sleep in the TV computer's power settings.
+When you click the TV page to start, it asks the browser to keep the screen on. If the TV page is opened at `http://localhost:3000/display` (on the server computer), the browser's wake lock is used. Over the network it plays a tiny invisible video loop, which most browsers treat as "watching a video". It renews that request every time the TV screen changes (a new clue, back from a break) and every few minutes while idle, in case it was quietly dropped.
+
+A web page can't wake a screen that has already dimmed. Only real input or the OS can do that. So if the screen still dims:
+
+- **Firefox on another machine (e.g. a Steam Machine):** turn on the proper wake lock. Open `about:config`, search for `dom.securecontext.allowlist`, and set it to the server's IP (e.g. `192.168.1.20`; separate several with commas). Reload the TV page. Firefox then treats the page as secure and uses the real wake lock instead of the video trick.
+- **SteamOS Game Mode:** Steam controls dimming. Set *Settings → Display → Dim screen after* and *Settings → Power → Sleep after* to *Never* (or longer than a break).
+- **SteamOS Desktop Mode / other Linux desktops:** *System Settings → Power Management*: turn off *Dim screen* and *Turn off screen*, or raise the times.
 
 ## Sound effects
 
