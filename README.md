@@ -28,7 +28,7 @@ No installs beyond **Node.js 18 or newer**. The project has zero npm dependencie
    ```
 3. **Host:** on the laptop, open `http://localhost:3000/host` and enter the PIN.
 4. **TV:** on the display machine, open the *TV display* address and click once. That turns on sound and full screen. Press **F** to toggle full screen.
-5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser. Then either **type** a name or **draw** it with a finger. A drawn name shows up everywhere: the TV podiums, the ring-in banner, Daily Double and Final Jeopardy! screens, the champion screen, the host console and the phone itself. Players can change or redraw their name from the lobby.
+5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser. Then **draw** their name with a finger. A drawn name shows up everywhere: the TV podiums, the ring-in banner, Daily Double and Final Jeopardy! screens, the champion screen, the host console and the phone itself. Players can redraw their name from the lobby. Typed names are only for players without a phone (e.g. with just a Joy-Con), added from the host console with **+ Add player without phone**.
 6. Host: **Games → Download from J! Archive**, pick a season and game (or type a game id), click **Load**, then **Start game**.
 
 All devices must be on the same Wi-Fi. The first time you run it, Windows or macOS may ask whether to allow Node.js on the network. Choose **Allow**, at least for private networks.

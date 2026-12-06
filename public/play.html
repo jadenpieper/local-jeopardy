@@ -76,9 +76,6 @@
   header .name .sig { height: 1.7em; }
   #buzz .sig { height: 1.3em; }
   .standings .sig { height: 1.5em; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #030a52; padding: 5px; border-radius: 14px; }
-  .tabs button { border: none; border-radius: 10px; padding: 12px; font-weight: 800; font-size: 16px; background: transparent; color: #b8c0f0; }
-  .tabs button.on { background: var(--gold); color: var(--blue-ink); }
   .pad-wrap { position: relative; border-radius: 16px; overflow: hidden; background: #0b1466; border: 2px dashed #3b4bbd; }
   .pad-wrap::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 26%; border-bottom: 2px solid rgba(255,255,255,.18); pointer-events: none; }
   .pad-wrap .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8e98d8; font-weight: 700; pointer-events: none; font-size: 18px; }
@@ -88,7 +85,6 @@
   .pad-wrap.fj { margin: 10px 0 8px; }
   .pad-tools { display: flex; gap: 8px; }
   .pad-tools button { flex: 1; border: none; border-radius: 10px; padding: 10px; background: #26348f; color: #fff; font-weight: 700; }
-  .small-input { width: 100%; font-size: 17px; padding: 12px; border-radius: 10px; border: 2px solid #2b3a9e; background: #fff; color: var(--ink); }
   .note { font-size: 13px; opacity: .7; text-align: center; margin: 0; }
   .fmk-title { color: var(--gold); text-align: center; }
   .fmk-names { display: flex; flex-direction: column; gap: 8px; }
@@ -101,15 +97,10 @@
 
 <section id="join" class="hidden">
   <h1>JEOPARDY!</h1>
-  <p id="joinIntro">Type or draw your name to grab a podium.</p>
-  <div class="tabs"><button data-mode="type" class="on">Type it</button><button data-mode="draw">Draw it</button></div>
-  <div id="typeBox">
-    <input id="name" class="big-input" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name">
-  </div>
-  <div id="drawBox" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+  <p id="joinIntro">Draw your name to grab a podium.</p>
+  <div id="drawBox" style="display:flex;flex-direction:column;gap:10px">
     <div class="pad-wrap"><canvas id="pad"></canvas><div class="hint" id="padHint">Draw your name here with your finger</div></div>
     <div class="pad-tools"><button id="padUndo">Undo stroke</button><button id="padClear">Clear</button></div>
-    <input id="altName" class="small-input" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Name in text too (optional)">
     <p class="note">Your drawing appears on the TV podium, the scoreboard and everywhere your name shows.</p>
   </div>
   <button id="joinBtn" class="btn">Join game</button>
@@ -224,70 +215,50 @@
   }
   window.addEventListener('resize', () => { pad.resize(); if (finalPad) finalPad.resize(); });
 
-  let joinMode = 'type', editing = false;
-  function setMode(m) {
-    joinMode = m;
-    document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-    $('#typeBox').classList.toggle('hidden', m !== 'type');
-    $('#drawBox').classList.toggle('hidden', m !== 'draw');
-    if (m === 'draw') requestAnimationFrame(pad.resize); else setTimeout(() => $('#name').focus(), 50);
-  }
-  document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  // Names are drawn on the phone. (Typed names are only for players without a phone, added from the host console.)
+  let editing = false;
 
   function showJoin(msg) {
     editing = false;
-    $('#joinIntro').textContent = 'Type or draw your name to grab a podium.';
+    $('#joinIntro').textContent = 'Draw your name to grab a podium.';
     $('#joinBtn').textContent = 'Join game';
     $('#cancelEdit').classList.add('hidden');
     $('#game').classList.add('hidden');
     $('#join').classList.remove('hidden');
     if (msg) toast(msg);
-    setMode(joinMode);
+    requestAnimationFrame(pad.resize);
   }
 
   function showEdit() {
     editing = true;
-    const me = state.players[state.me.slot];
-    $('#joinIntro').textContent = me.sigV ? 'Redraw your name, or switch to typing it.' : 'Change your name, or draw it instead.';
+    $('#joinIntro').textContent = 'Redraw your name.';
     $('#joinBtn').textContent = 'Save';
     $('#cancelEdit').classList.remove('hidden');
-    $('#name').value = me.name || '';
-    $('#altName').value = /^Player \d+$/.test(me.name || '') ? '' : me.name || '';
     pad.clear();
     $('#game').classList.add('hidden');
     $('#join').classList.remove('hidden');
-    setMode(me.sigV ? 'draw' : 'type');
+    requestAnimationFrame(pad.resize);
   }
   $('#cancelEdit').addEventListener('click', () => { $('#join').classList.add('hidden'); $('#game').classList.remove('hidden'); });
 
   async function join() {
-    let name, sig;
-    if (joinMode === 'type') {
-      name = $('#name').value.trim();
-      if (!name) { toast('Type your name first.', 'error'); return; }
-      sig = null; // typed name replaces any drawing
-    } else {
-      name = $('#altName').value.trim();
-      sig = pad.export();
-      if (!sig && !editing) { toast('Draw your name first.', 'error'); return; }
-      if (!sig) sig = undefined; // editing with an empty pad keeps the current drawing
-    }
+    const sig = pad.export();
+    if (!sig) { toast('Draw your name first.', 'error'); return; }
     try {
       if (editing) {
-        await api('/api/player/profile', { token, name, sig });
+        await api('/api/player/profile', { token, sig });
         $('#join').classList.add('hidden');
         $('#game').classList.remove('hidden');
         toast('Saved', 'ok');
         return;
       }
-      const r = await api('/api/join', { name, token, sig });
+      const r = await api('/api/join', { token, sig });
       token = r.token;
       try { localStorage.setItem(KEY, token); } catch {}
       start();
     } catch (e) { toast(e.message, 'error'); }
   }
   $('#joinBtn').addEventListener('click', join);
-  $('#name').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
 
   function start() {
     $('#join').classList.add('hidden');
@@ -496,7 +467,7 @@
         ${v.hostless ? `<p>No host tonight: you pick clues on your phone, ring in, then tap again to see the response and say if you were right.</p>
           ${v.game ? '<button class="btn" id="startGame">Start the game</button>' : '<p class="note">Waiting for a game to be loaded on the laptop.</p>'}` : ''}
         <div id="buzz" class="ready">Practice<small>Tap to test your buzzer</small></div>
-        <div class="foot"><a href="#" id="rename">Change or redraw name</a><a href="#" id="leave">Leave game</a></div>`;
+        <div class="foot"><a href="#" id="rename">Redraw name</a><a href="#" id="leave">Leave game</a></div>`;
     } else if (v.hostless && v.phase === 'clue' && v.clue && v.clue.awaitJudge === me.slot) {
       // Hostless: I revealed the response; now I say whether I was right.
       const c = v.clue;

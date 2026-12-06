@@ -695,7 +695,7 @@ test('drawn names: join with drawing, update, served version, cleared on kick', 
   assert.strictEqual(g.view('display').players[r.slot].sigV, null, 'typed name removes drawing');
   g.join('', r.token, { data: png, w: 10, h: 10 });
   assert.throws(() => g.join('X', null, { data: 'data:text/html;base64,AAAA', w: 1, h: 1 }), /could not be read/);
-  assert.throws(() => g.join('', null), /Type or draw/);
+  assert.throws(() => g.join('', null), /Draw your name/);
   g.kick(r.slot);
   assert.strictEqual(g.sigs[r.slot], undefined);
   const saved = JSON.parse(JSON.stringify(g.serialize()));

@@ -303,7 +303,8 @@ async function handleApi(req, res, url) {
   }
 
   if (parts[1] === 'join' && req.method === 'POST') {
-    return json(res, 200, game.join(b.name, b.token, b.sig));
+    // Phones join with a drawn name only; typed names come from the host console (players without a phone).
+    return json(res, 200, game.join('', b.token, b.sig || undefined));
   }
 
   if (parts[1] === 'player') {
@@ -320,8 +321,9 @@ async function handleApi(req, res, url) {
       case 'fmk-next': game.playerFmkNext(slot); return json(res, 200, { ok: true });
       case 'judge': game.selfJudge(slot, !!b.correct); return json(res, 200, { ok: true });
       case 'final-drawing': game.submitFinalDrawing(slot, b.drawing || null); return json(res, 200, { ok: true });
-      case 'rename': game.rename(slot, b.name); return json(res, 200, { ok: true });
-      case 'profile': game.join(b.name, b.token, b.sig === undefined ? undefined : b.sig); return json(res, 200, { ok: true });
+      case 'profile':
+        if (!b.sig) throw new GameError('Draw your name first.');
+        game.join('', b.token, b.sig); return json(res, 200, { ok: true });
       case 'leave': game.kick(slot); return json(res, 200, { ok: true });
     }
   }
