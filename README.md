@@ -90,7 +90,7 @@ Turn on **Hostless mode** in **Settings** to play without a host:
 3. The first player to ring in answers out loud, then **presses again** (phone or Joy-Con) to see the correct response. Only their phone shows it.
 4. They say whether they were right: **✓ / ✗** on their phone, or on a Joy-Con a **quick press = right, hold = wrong**. The buttons only work after a short moment, so an extra tap can't judge by accident. Right takes control and shows the response on the TV. Wrong reopens the buzzers for the others, and the TV shows the response once everyone has tried.
    - To show the response on the TV right away instead (no rebounds), turn off *Hostless: keep the response hidden* in **Settings**.
-5. The board comes back by itself. If nobody rings in, the TV shows the response and moves on. When the board is empty, the next round starts by itself.
+5. The board comes back by itself. If nobody rings in, the TV shows the response and moves on. When the board is empty, the next round starts by itself. To move on early (say, nobody wants the clues that are left), anyone can tap **Start Double Jeopardy!** at the bottom of their phone during the first round.
 
 Daily Doubles: the player wagers on their phone, answers, presses to reveal, then judges themselves.
 

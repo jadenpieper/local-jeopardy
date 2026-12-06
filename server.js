@@ -313,6 +313,7 @@ async function handleApi(req, res, url) {
       case 'final-answer': game.submitFinalAnswer(slot, b.text); return json(res, 200, { ok: true });
       case 'select': game.playerSelect(slot, b.col, b.row); return json(res, 200, { ok: true });
       case 'start': game.playerStart(); return json(res, 200, { ok: true });
+      case 'next-round': game.playerNextRound(slot); return json(res, 200, { ok: true });
       case 'judge': game.selfJudge(slot, !!b.correct); return json(res, 200, { ok: true });
       case 'final-drawing': game.submitFinalDrawing(slot, b.drawing || null); return json(res, 200, { ok: true });
       case 'rename': game.rename(slot, b.name); return json(res, 200, { ok: true });

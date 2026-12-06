@@ -494,6 +494,20 @@ test('double jeopardy: lowest score picks; final jeopardy flow (classic rules)',
   assert.strictEqual(g.s.phase, 'gameover');
 });
 
+test('hostless: players start Double Jeopardy! from their phones', () => {
+  const { g } = newGame({ hostless: true });
+  assert.throws(() => g.playerNextRound(0), /Jeopardy! board/);
+  g.playerStart();
+  assert.ok(g.view('player', 0).rounds.includes('DJ'), 'phones know there is a Double Jeopardy! round');
+  g.playerNextRound(2);
+  assert.strictEqual(g.s.round, 'DJ');
+  assert.strictEqual(g.s.phase, 'board');
+  assert.throws(() => g.playerNextRound(0), /Jeopardy! board/, 'only from the first round');
+  const hosted = newGame().g;
+  hosted.start();
+  assert.throws(() => hosted.playerNextRound(0), /host/);
+});
+
 test('casual Final Jeopardy!: everyone plays, negative can wager up to |score|-1, $0 cannot wager', () => {
   const { g } = newGame();
   assert.strictEqual(g.settings.casualFinal, true, 'on by default');

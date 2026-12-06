@@ -369,6 +369,12 @@
     return { cls: 'ready', label: 'Get ready', sub: 'Buzz when the host opens the buzzers' };
   }
 
+  // Hostless: anyone can move on from the Jeopardy! round (e.g. to skip clues nobody wants).
+  function nextRoundLink(v) {
+    if (!v.hostless || v.phase !== 'board' || v.round !== 'J' || !v.rounds || !v.rounds.includes('DJ')) return '';
+    return '<button class="btn secondary" id="nextRound">Start Double Jeopardy!</button>';
+  }
+
   function render(force) {
     const v = state, me = v.me;
     document.body.classList.toggle('readable', !!v.readableText);
@@ -474,14 +480,14 @@
         const cell = bd.cells[ci][ri];
         return cell.used || cell.empty ? '<button class="pval" disabled></button>' : `<button class="pval" data-col="${ci}" data-row="${ri}">${val}</button>`;
       }).join('')}</div>`).join('');
-      html = `<h2 class="pick-title">Your pick!</h2><div class="pickboard" style="grid-template-columns:repeat(${bd.categories.length},1fr)">${cols}</div>`;
+      html = `<h2 class="pick-title">Your pick!</h2><div class="pickboard" style="grid-template-columns:repeat(${bd.categories.length},1fr)">${cols}</div>${nextRoundLink(v)}`;
     } else {
       const b = buzzerState();
       const c = v.clue;
-      key = `buzz:${b.cls}:${b.label}:${b.sub}:${c ? c.category + c.value + (c.revealed ? c.response : '') : ''}`;
+      key = `buzz:${b.cls}:${b.label}:${b.sub}:${c ? c.category + c.value + (c.revealed ? c.response : '') : ''}:${nextRoundLink(v)}`;
       html = `<div class="cat">${c ? esc(c.category) + (c.value ? ' · ' + money(c.value) : '') : ''}</div>
         <div id="buzz" class="${b.cls}">${b.label}<small>${b.sub}</small></div>
-        ${c && c.revealed ? `<div class="response-box">${esc(c.response)}</div>` : ''}`;
+        ${c && c.revealed ? `<div class="response-box">${esc(c.response)}</div>` : ''}${nextRoundLink(v)}`;
     }
 
     if (key !== lastMainKey || force) {
@@ -515,6 +521,12 @@
     if (jbox) setTimeout(() => { jbox.classList.remove('waiting'); jr.disabled = false; jw.disabled = false; }, +jbox.dataset.wait + 150);
     if (jr) jr.addEventListener('click', () => selfJudge(true));
     if (jw) jw.addEventListener('click', () => selfJudge(false));
+    const nr = $('#nextRound');
+    if (nr) nr.addEventListener('click', () => {
+      const left = state.board ? state.board.remaining : 0;
+      if (left && !confirm(`${left} clue${left === 1 ? ' is' : 's are'} still on the board. Start Double Jeopardy! anyway?`)) return;
+      api('/api/player/next-round', { token }).catch((e) => toast(e.message, 'error'));
+    });
     const sg = $('#startGame');
     if (sg) sg.addEventListener('click', () => api('/api/player/start', { token }).catch((e) => toast(e.message, 'error')));
     document.querySelectorAll('.pval[data-col]').forEach((btn) => btn.addEventListener('click', () => {
