@@ -109,6 +109,9 @@
   .champ { font-size: 4vh; text-transform: uppercase; letter-spacing: .2em; opacity: .9; }
   .champ-name { font-weight: 700; font-size: 13vh; line-height: 1; color: var(--gold); text-transform: uppercase; text-shadow: .6vh .6vh 0 #000; margin-top: 1vh; animation: rise .6s both; }
   .champ-score { font-size: 6vh; margin-top: 1vh; }
+  .champ-career { margin-top: 2.2vh; font-size: 4vh; color: var(--gold); text-transform: uppercase; letter-spacing: .04em; text-shadow: .3vh .3vh 0 #000; animation: rise .6s .8s both; }
+  .champ-career .sep { color: #fff; margin: 0 .4em; }
+  .champ-career .sig { height: 1.4em; vertical-align: middle; }
 
   /* ---------- podiums ---------- */
   .podium { flex: 1; max-width: 30vw; display: grid; grid-template-rows: 1fr auto auto; border-radius: 1vh; overflow: hidden;
@@ -315,8 +318,14 @@
     const top = Math.max(...joined.map((p) => p.score));
     const winners = joined.filter((p) => p.score === top);
     const names = winners.map((p) => J.nameHtml(p)).join(' <span class="amp">&amp;</span> ');
+    // Career totals from the leaderboard (players with a player ID, winning above $0).
+    const st = v.champStats || {};
+    const line = (t) => `${t.wins} ${t.wins === 1 ? 'win' : 'wins'} <span class="sep">·</span> ${money(t.winnings)} total winnings`;
+    const withStats = winners.filter((p) => st[p.slot]);
+    const career = withStats.length === 1 && winners.length === 1 ? `<div class="champ-career">${line(st[winners[0].slot])}</div>`
+      : withStats.map((p) => `<div class="champ-career">${J.nameHtml(p)} <span class="sep">·</span> ${line(st[p.slot])}</div>`).join('');
     return `<div class="full"><div class="champ">${winners.length > 1 ? 'Co-champions' : "Tonight's champion"}</div>
-      <div class="champ-name">${names}</div><div class="champ-score">${money(top)}</div></div>`;
+      <div class="champ-name">${names}</div><div class="champ-score">${money(top)}</div>${career}</div>`;
   }
 
   function scoresHtml(v) {

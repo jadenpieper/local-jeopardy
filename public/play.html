@@ -98,6 +98,10 @@
 <section id="join" class="hidden">
   <h1>JEOPARDY!</h1>
   <p id="joinIntro">Draw your name to grab a podium.</p>
+  <div id="uidBox">
+    <input id="uid" class="big-input" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Player ID">
+    <p class="note" style="margin-top:6px">Your ID for the leaderboard. Use the same one every game to keep your wins and winnings.</p>
+  </div>
   <div id="drawBox" style="display:flex;flex-direction:column;gap:10px">
     <div class="pad-wrap"><canvas id="pad"></canvas><div class="hint" id="padHint">Draw your name here with your finger</div></div>
     <div class="pad-tools"><button id="padUndo">Undo stroke</button><button id="padClear">Clear</button></div>
@@ -117,6 +121,7 @@
 (() => {
   const { money, esc, $, remaining, api, toast } = J;
   const KEY = 'jeopardy.player.token';
+  const UID_KEY = 'jeopardy.player.uid'; // remembered so the ID is filled in next game
   let token = null;
   try { token = localStorage.getItem(KEY); } catch {}
   let state = null, conn = null, lastMainKey = '', earlyUntil = 0, buzzPending = false;
@@ -221,6 +226,8 @@
   function showJoin(msg) {
     editing = false;
     $('#joinIntro').textContent = 'Draw your name to grab a podium.';
+    $('#uidBox').classList.remove('hidden');
+    try { if (!$('#uid').value) $('#uid').value = localStorage.getItem(UID_KEY) || ''; } catch {}
     $('#joinBtn').textContent = 'Join game';
     $('#cancelEdit').classList.add('hidden');
     $('#game').classList.add('hidden');
@@ -231,7 +238,8 @@
 
   function showEdit() {
     editing = true;
-    $('#joinIntro').textContent = 'Redraw your name.';
+    $('#joinIntro').textContent = 'Redraw your name. Your player ID stays the same.';
+    $('#uidBox').classList.add('hidden');
     $('#joinBtn').textContent = 'Save';
     $('#cancelEdit').classList.remove('hidden');
     pad.clear();
@@ -242,6 +250,8 @@
   $('#cancelEdit').addEventListener('click', () => { $('#join').classList.add('hidden'); $('#game').classList.remove('hidden'); });
 
   async function join() {
+    const uid = $('#uid').value.trim().toLowerCase();
+    if (!editing && !uid) { toast('Type a player ID first.', 'error'); $('#uid').focus(); return; }
     const sig = pad.export();
     if (!sig) { toast('Draw your name first.', 'error'); return; }
     try {
@@ -252,9 +262,9 @@
         toast('Saved', 'ok');
         return;
       }
-      const r = await api('/api/join', { token, sig });
+      const r = await api('/api/join', { token, sig, uid });
       token = r.token;
-      try { localStorage.setItem(KEY, token); } catch {}
+      try { localStorage.setItem(KEY, token); localStorage.setItem(UID_KEY, uid); } catch {}
       start();
     } catch (e) { toast(e.message, 'error'); }
   }
@@ -461,8 +471,9 @@
       html = `<div class="panel"><h2>${v.phase === 'gameover' ? 'Final scores' : 'Final Jeopardy!'}</h2>${waiting}
         ${v.final && v.final.responseShown ? `<div class="response-box">${esc(v.final.response)}</div>` : ''}</div><div class="standings">${rows}</div>`;
     } else if (v.phase === 'lobby') {
-      key = `lobby:${v.game ? v.game.title : ''}:${me.name}:${v.players[me.slot].sigV}:${v.hostless}`;
-      html = `<div class="panel"><h2>You're in!</h2><p>Waiting for the host to start the game${v.game ? `: <b>${esc(v.game.title)}</b>` : ''}.</p>
+      const myUid = v.players[me.slot].uid;
+      key = `lobby:${v.game ? v.game.title : ''}:${me.name}:${v.players[me.slot].sigV}:${v.hostless}:${myUid}`;
+      html = `<div class="panel"><h2>You're in!</h2>${myUid ? `<p>Playing as <b>${esc(myUid)}</b> on the leaderboard.</p>` : ''}<p>Waiting for the host to start the game${v.game ? `: <b>${esc(v.game.title)}</b>` : ''}.</p>
         <p>When a clue is up, wait for the host to open the buzzers, then hit the big button. Ringing in too early locks you out for a moment.</p></div>
         ${v.hostless ? `<p>No host tonight: you pick clues on your phone, ring in, then tap again to see the response and say if you were right.</p>
           ${v.game ? '<button class="btn" id="startGame">Start the game</button>' : '<p class="note">Waiting for a game to be loaded on the laptop.</p>'}` : ''}
@@ -484,7 +495,8 @@
         const cell = bd.cells[ci][ri];
         return cell.used || cell.empty ? '<button class="pval" disabled></button>' : `<button class="pval" data-col="${ci}" data-row="${ri}">${val}</button>`;
       }).join('')}</div>`).join('');
-      html = `<h2 class="pick-title">Your pick!</h2><div class="pickboard" style="grid-template-columns:repeat(${bd.categories.length},1fr)">${cols}</div>${nextRoundLink(v)}`;
+      const firstPick = v.returningChamp === me.slot && v.round === 'J' && bd.cells.every((col) => col.every((x) => !x.used));
+      html = `<h2 class="pick-title">${firstPick ? 'Returning champion: you pick first!' : 'Your pick!'}</h2><div class="pickboard" style="grid-template-columns:repeat(${bd.categories.length},1fr)">${cols}</div>${nextRoundLink(v)}`;
     } else {
       const b = buzzerState();
       const c = v.clue;

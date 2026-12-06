@@ -22,6 +22,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { Game, GameError } = require('./lib/game');
 const archive = require('./lib/jarchive');
+const { Leaderboard, normalizeUid } = require('./lib/leaderboard');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_HOST = (process.env.PUBLIC_HOST || '').trim();
@@ -106,6 +107,9 @@ function listLocalGames() {
 
 // ---------- game + persistence ----------
 const game = new Game({ maxPlayers: Number(process.env.MAX_PLAYERS) || 3 });
+// Wins and winnings per player id, kept in data/leaderboard.json.
+const leaderboard = new Leaderboard(path.join(DATA_DIR, 'leaderboard.json'));
+game.records = leaderboard;
 
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
@@ -230,7 +234,9 @@ async function hostAction(action, b) {
     case 'rename': game.rename(b.slot, b.name); return {};
     case 'kick': game.kick(b.slot); return {};
     case 'clearSig': game.clearSig(b.slot); return {};
-    case 'addPlayer': return game.join(b.name, null, undefined, { noPhone: true });
+    case 'addPlayer': return game.join(b.name, null, undefined, { noPhone: true, uid: b.uid || undefined });
+    case 'setUid': game.setUid(b.slot, b.uid); return {};
+    case 'leaderboard': return { players: leaderboard.totals() };
     case 'settings': game.updateSettings(b || {}); return {};
     case 'buzz': return game.buzz(b.slot, b.armSeq, b.reaction); // Joy-Con / gamepad attached to the host laptop
     case 'finalShowClue': game.finalShowClue(); return {};
@@ -304,7 +310,9 @@ async function handleApi(req, res, url) {
 
   if (parts[1] === 'join' && req.method === 'POST') {
     // Phones join with a drawn name only; typed names come from the host console (players without a phone).
-    return json(res, 200, game.join('', b.token, b.sig || undefined));
+    // New players also give a player id, which their leaderboard record follows.
+    if (game.slotForToken(b.token) < 0 && !normalizeUid(b.uid)) throw new GameError('Type a player ID for the leaderboard (letters and numbers).');
+    return json(res, 200, game.join('', b.token, b.sig || undefined, { uid: b.uid }));
   }
 
   if (parts[1] === 'player') {

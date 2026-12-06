@@ -28,7 +28,7 @@ No installs beyond **Node.js 18 or newer**. The project has zero npm dependencie
    ```
 3. **Host:** on the laptop, open `http://localhost:3000/host` and enter the PIN.
 4. **TV:** on the display machine, open the *TV display* address and click once. That turns on sound and full screen. Press **F** to toggle full screen.
-5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser. Then **draw** their name with a finger. A drawn name shows up everywhere: the TV podiums, the ring-in banner, Daily Double and Final Jeopardy! screens, the champion screen, the host console and the phone itself. Players can redraw their name from the lobby. Typed names are only for players without a phone (e.g. with just a Joy-Con), added from the host console with **+ Add player without phone**.
+5. **Players:** scan the QR code on the TV, or type the *Players join* address into the phone browser. Then type a **player ID** (for the [leaderboard](#leaderboard); the phone remembers it) and **draw** their name with a finger. A drawn name shows up everywhere: the TV podiums, the ring-in banner, Daily Double and Final Jeopardy! screens, the champion screen, the host console and the phone itself. Players can redraw their name from the lobby. Typed names are only for players without a phone (e.g. with just a Joy-Con), added from the host console with **+ Add player without phone**.
 6. Host: **Games → Download from J! Archive**, pick a season and game (or type a game id), click **Load**, then **Start game**.
 
 All devices must be on the same Wi-Fi. The first time you run it, Windows or macOS may ask whether to allow Node.js on the network. Choose **Allow**, at least for private networks.
@@ -170,6 +170,18 @@ The TV plays the sounds, after you click the TV page once. Built-in sounds are g
 
 To use your own sounds, put audio files in the `sounds/` folder with names like `intro.mp3`, `daily-double.mp3`, `think.mp3`, `correct.mp3` and `time-up.mp3`, then reload the TV page. With an `intro` file, the intro plays when the game starts and the host console shows **Skip intro**. [`sounds/README.md`](sounds/README.md) lists every name. The think music stops as soon as the host closes responses. Files in `sounds/` are ignored by git, so they won't be pushed with the project.
 
+## Leaderboard
+
+Every player has a **player ID** (letters, numbers, `-` and `_`), typed when they join. Their record follows the ID, so they can redraw their name any time and still keep their stats. Use the same ID every game. For players added from the host console, the host enters it (and can change anyone's ID with **Edit**).
+
+When a game ends:
+
+- Like the show, the highest score wins, but only above $0. Tied winners are co-champions. Only winners add their final score to their **total winnings**; everyone else just gets a game played.
+- The champion screen on the TV shows the champion's **total wins** (not just consecutive ones) and **total winnings**.
+- In the next game, last game's champion picks the first clue (if they're playing). Otherwise someone at random does.
+
+**Leaderboard** in the host console lists everyone who has played: games played, games won and total winnings. Results are kept in `data/leaderboard.json`. Undoing the end of a game takes its result back off. Finishing it again counts it once.
+
 ## Played games and the next game
 
 A game is marked **Played** in **Games** when it reaches the final scores; you can also mark or unmark games yourself. The list shows when each was played. **Download the next game** at the top of the list fetches the J! Archive game that aired after the last one you played. The record is kept in `data/played.json`.
@@ -201,6 +213,7 @@ A game is marked **Played** in **Games** when it reaches the final scores; you c
 server.js          HTTP server, live updates (server-sent events), API
 lib/game.js        game rules and state machine
 lib/jarchive.js    J! Archive downloader and parser
+lib/leaderboard.js wins and winnings per player ID (data/leaderboard.json)
 download.js        command-line downloader
 public/            host.html, display.html, play.html, shared common.js / base.css
 games/             downloaded games (sample-practice-game.json included)

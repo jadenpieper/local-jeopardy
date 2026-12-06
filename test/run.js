@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const archive = require('../lib/jarchive');
 const { Game } = require('../lib/game');
+const { Leaderboard, normalizeUid } = require('../lib/leaderboard');
 
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
@@ -593,6 +594,107 @@ test('hostless: players start Double Jeopardy! from their phones and move on fro
   const hosted = newGame().g;
   hosted.start();
   assert.throws(() => hosted.playerNextRound(0), /host/);
+});
+
+// ---------- leaderboard ----------
+function leaderGame(lb, uids = ['ann', 'bob', 'cy']) {
+  const g = new Game({ buzzCollectMs: 20, buzzWindowMs: 300 });
+  g.records = lb;
+  g.loadGame(sample(), 'sample-practice-game.json');
+  uids.forEach((u, i) => g.join(['Ann', 'Bob', 'Cy'][i], null, undefined, { uid: u }));
+  return g;
+}
+function playTo(g, scores) {
+  g.start();
+  scores.forEach((sc, i) => { g.s.players[i].score = sc; });
+  g.finish();
+}
+
+test('player ids: normalized, unique within a game, kept on redraw, editable by the host', () => {
+  assert.strictEqual(normalizeUid('  Big Al!! '), 'big-al');
+  assert.strictEqual(normalizeUid('***'), '');
+  const g = new Game();
+  const a = g.join('Ann', null, undefined, { uid: 'ANN' });
+  assert.strictEqual(g.s.players[0].uid, 'ann');
+  assert.throws(() => g.join('Imposter', null, undefined, { uid: 'Ann' }), /already in this game/);
+  assert.throws(() => g.join('Q', null, undefined, { uid: '???' }), /letters, numbers/);
+  g.join('', a.token, { data: 'data:image/png;base64,AAAA', w: 10, h: 5 });
+  assert.strictEqual(g.s.players[0].uid, 'ann', 'redrawing keeps the id');
+  g.join('Bob');
+  g.setUid(1, 'Bobby');
+  assert.strictEqual(g.view('display').players[1].uid, 'bobby');
+  assert.throws(() => g.setUid(1, 'ann'), /already in this game/);
+  g.setUid(1, '');
+  assert.strictEqual(g.s.players[1].uid, undefined);
+});
+
+test('leaderboard: winner gets the win and their score as winnings; others just a game played', () => {
+  const lb = new Leaderboard(null);
+  const g = leaderGame(lb);
+  playTo(g, [12000, 30000, -400]);
+  const t = Object.fromEntries(lb.totals().map((x) => [x.uid, x]));
+  assert.deepStrictEqual([t.bob.played, t.bob.wins, t.bob.winnings], [1, 1, 30000]);
+  assert.deepStrictEqual([t.ann.played, t.ann.wins, t.ann.winnings], [1, 0, 0], 'second place keeps nothing');
+  assert.deepStrictEqual([t.cy.played, t.cy.wins, t.cy.winnings], [1, 0, 0]);
+  assert.strictEqual(lb.totals()[0].uid, 'bob');
+  assert.deepStrictEqual(g.view('display').champStats, { 1: { uid: 'bob', wins: 1, winnings: 30000, played: 1 } }, 'TV gets the champion\'s totals');
+
+  // Next game: last game's champion picks first, and totals add up (non-consecutive wins too).
+  const g2 = leaderGame(lb, ['cy', 'ann', 'bob']);
+  g2.start();
+  assert.strictEqual(g2.s.control, 2, 'returning champion (bob, seat 3) picks the first clue');
+  assert.strictEqual(g2.view('display').returningChamp, 2);
+  g2.s.players[2].score = 5000; g2.s.players[0].score = 1000;
+  g2.finish();
+  const g3 = leaderGame(lb);
+  playTo(g3, [0, 20000, 0]);
+  assert.deepStrictEqual(lb.stats('bob'), { ...lb.stats('bob'), played: 3, wins: 3, winnings: 55000 });
+  assert.deepStrictEqual(g3.view('display').champStats[1], { uid: 'bob', wins: 3, winnings: 55000, played: 3 });
+});
+
+test('leaderboard: ties are co-champions; nobody above $0 means no winner; players without an id are skipped', () => {
+  const lb = new Leaderboard(null);
+  playTo(leaderGame(lb), [8000, 8000, 100]);
+  assert.deepStrictEqual(lb.lastChampions().sort(), ['ann', 'bob']);
+  assert.strictEqual(lb.stats('ann').winnings, 8000);
+  assert.strictEqual(lb.stats('bob').wins, 1);
+  const lb2 = new Leaderboard(null);
+  const g = leaderGame(lb2);
+  playTo(g, [0, -200, 0]);
+  assert.deepStrictEqual(lb2.lastChampions(), []);
+  assert.strictEqual(lb2.stats('ann').played, 1);
+  assert.deepStrictEqual(g.view('display').champStats, {});
+  const lb3 = new Leaderboard(null);
+  playTo(leaderGame(lb3, ['ann', '', 'cy']), [100, 9000, 50]);
+  assert.deepStrictEqual(lb3.totals().map((t) => t.uid).sort(), ['ann', 'cy'], 'no id, no record');
+  assert.deepStrictEqual(lb3.lastChampions(), [], 'the winner had no id');
+});
+
+test('leaderboard: undoing the end of a game takes the result back; finishing again counts once', () => {
+  const lb = new Leaderboard(null);
+  const g = leaderGame(lb);
+  playTo(g, [5000, 1000, 0]);
+  assert.strictEqual(lb.stats('ann').wins, 1);
+  g.undo();
+  assert.strictEqual(lb.totals().length, 0, 'undo removed the result');
+  g.s.players[1].score = 9000;
+  g.finish();
+  g.undo(); g.finish(); // and again
+  assert.strictEqual(lb.stats('bob').wins, 1);
+  assert.strictEqual(lb.stats('bob').winnings, 9000);
+  assert.strictEqual(lb.stats('ann').wins, 0);
+  assert.strictEqual(lb.stats('ann').played, 1);
+});
+
+test('leaderboard: saved to and read back from its file', () => {
+  const file = path.join(require('os').tmpdir(), `jeopardy-lb-${process.pid}.json`);
+  try {
+    const lb = new Leaderboard(file);
+    playTo(leaderGame(lb), [100, 200, 300]);
+    const again = new Leaderboard(file);
+    assert.deepStrictEqual(again.stats('cy'), lb.stats('cy'));
+    assert.deepStrictEqual(again.lastChampions(), ['cy']);
+  } finally { try { fs.unlinkSync(file); } catch {} }
 });
 
 test('casual Final Jeopardy!: everyone plays, negative can wager up to |score|-1, $0 cannot wager', () => {

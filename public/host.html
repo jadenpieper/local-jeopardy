@@ -134,6 +134,7 @@
     <span class="spacer"></span>
     <span id="connLabel"><span class="dot"></span>Live</span>
     <button id="gamesBtn">Games</button>
+    <button id="leaderBtn">Leaderboard</button>
     <button id="padsBtn">Controllers</button>
     <button id="settingsBtn">Settings</button>
     <button id="undoBtn" title="Ctrl+Z">Undo</button>
@@ -258,7 +259,7 @@
       const buzzed = c && c.buzzer === p.slot && !c.revealed;
       return `<div class="prow${v.control === p.slot ? ' control' : ''}${buzzed ? ' buzzed' : ''}">
         <input type="radio" class="ctrl" name="ctrl" title="In control (picks next clue)" data-slot="${p.slot}" ${v.control === p.slot ? 'checked' : ''}>
-        <div class="pname">${J.nameHtml(p)}<small>${p.sigV ? (/^Player \d+$/.test(p.name) ? 'drawn name · ' : `drawn name (“${esc(p.name)}”) · `) : ''}${p.connected ? 'phone connected' : 'no phone connected'}${pads ? ` · ${pads} controller${pads > 1 ? 's' : ''}` : ''}${v.control === p.slot ? ' · in control' : ''}</small></div>
+        <div class="pname">${J.nameHtml(p)}<small>${p.uid ? `ID ${esc(p.uid)} · ` : 'no player ID · '}${p.sigV ? (/^Player \d+$/.test(p.name) ? 'drawn name · ' : `drawn name (“${esc(p.name)}”) · `) : ''}${p.connected ? 'phone connected' : 'no phone connected'}${pads ? ` · ${pads} controller${pads > 1 ? 's' : ''}` : ''}${v.control === p.slot ? ' · in control' : ''}</small></div>
         <div class="pscore${p.score < 0 ? ' neg' : ''}">${money(p.score)}</div>
         <div class="pbtns">
           <button data-adj="${step}" data-slot="${p.slot}" title="Add ${money(step)}">+${step}</button>
@@ -292,7 +293,7 @@
     } else if (v.phase === 'board') {
       const done = v.board && v.board.remaining === 0;
       keyParts.push(v.intro);
-      html = `${v.intro ? '<div class="status open intro-bar"><span>♪ Intro music is playing on the TV</span><button id="skipIntro">Skip intro</button></div>' : ''}<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${nameH(v.control)}</b> is in control and picks the next clue.` : 'Pick who is in control in the player list (radio button).'}</p>
+      html = `${v.intro ? '<div class="status open intro-bar"><span>♪ Intro music is playing on the TV</span><button id="skipIntro">Skip intro</button></div>' : ''}<h2>Board</h2><p style="font-size:16px">${v.control != null ? `<b>${nameH(v.control)}</b> is in control and picks the next clue.${v.returningChamp === v.control && v.board && v.board.cells.every((col) => col.every((x) => !x.used)) && v.round === 'J' ? ' (Returning champion.)' : ''}` : 'Pick who is in control in the player list (radio button).'}</p>
         ${done ? `<div class="actions"><button class="primary big" id="nextBig">${v.round === 'DJ' || !v.rounds.includes('DJ') ? 'Go to Final Jeopardy!' : 'Start Double Jeopardy!'}</button></div>` : '<p class="note">Click a value on the board to show that clue on the TV.</p>'}`;
     } else if (v.phase === 'fmk_names') {
       const f = v.fmk;
@@ -388,7 +389,7 @@
     } else if (v.phase === 'gameover') {
       const rows = [...v.players].filter((p) => p.joined).sort((a, b) => b.score - a.score).map((p) => `<tr><td><b>${J.nameHtml(p)}</b></td><td>${money(p.score)}</td></tr>`).join('');
       html = `<h2>Game over</h2><table class="ftable">${rows}</table>
-        <div class="actions" style="margin-top:12px"><button class="big" id="openGames">Pick another game</button><button class="big" id="replayBtn">Back to lobby (reset scores)</button></div>`;
+        <div class="actions" style="margin-top:12px"><button class="big" id="openGames">Pick another game</button><button class="big" id="replayBtn">Back to lobby (reset scores)</button><button class="big" id="leaderBig">Leaderboard</button></div>`;
     }
     keyParts.push(JSON.stringify(v.players.map((p) => [p.name, p.joined, p.sigV])), v.control, v.round, v.game && v.game.file, v.board && v.board.remaining);
     const key = keyParts.join('|');
@@ -423,6 +424,7 @@
     on('fjRespBtn', () => actQuiet('finalShowResponse'));
     on('finishBtn', () => { if (confirm('Finish the game and show the champion?')) actQuiet('finish'); });
     on('replayBtn', () => actQuiet('newGame'));
+    on('leaderBig', openLeaderboard);
     const ddp = $('#ddPlayer');
     if (ddp) ddp.addEventListener('change', () => ddp.value !== '' && actQuiet('ddPlayer', { slot: +ddp.value }));
     on('ddWagerBtn', () => {
@@ -455,12 +457,14 @@
     actQuiet(state.round === 'FJ' ? 'finish' : 'nextRound');
   });
   $('#gamesBtn').addEventListener('click', openGamesModal);
+  $('#leaderBtn').addEventListener('click', openLeaderboard);
   $('#settingsBtn').addEventListener('click', openSettingsModal);
   $('#padsBtn').addEventListener('click', openPadsModal);
   $('#addPlayerBtn').addEventListener('click', async () => {
     const name = prompt('Player name (they can buzz with a controller attached to this laptop):');
     if (!name) return;
-    const r = await act('addPlayer', { name }).catch(() => null);
+    const uid = prompt(`Player ID for the leaderboard (optional). Use the same one every game to keep ${name}'s wins and winnings:`, name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'));
+    const r = await act('addPlayer', { name, uid: uid || undefined }).catch(() => null);
     if (r) { toast(`${name} added. Assign them a controller under Controllers.`, 'ok'); }
   });
 
@@ -573,17 +577,32 @@
     showModal('player', `Edit ${p.name}`, (body) => {
       body.innerHTML = `<div class="form-grid"><label>Name</label><input id="eName" value="${esc(p.name)}" maxlength="16">
         <label>Score</label><input id="eScore" type="number" step="100" value="${p.score}">
+        <label>Player ID (leaderboard)</label><input id="eUid" value="${esc(p.uid || '')}" maxlength="20" placeholder="none">
         ${p.sigV ? `<label>Drawn name</label><div style="display:flex;gap:10px;align-items:center"><span style="font-size:22px">${J.nameHtml(p)}</span><button id="eClearSig">Use typed name instead</button></div>` : ''}</div>
         <div class="actions" style="margin-top:16px"><button class="primary" id="eSave">Save</button><span style="flex:1"></span><button class="bad" id="eKick">Remove player</button></div>`;
       $('#eSave').addEventListener('click', async () => {
         try {
           if ($('#eName').value.trim() !== p.name) await host('rename', { slot, name: $('#eName').value });
           if (+$('#eScore').value !== p.score) await host('setScore', { slot, score: +$('#eScore').value });
+          if ($('#eUid').value.trim().toLowerCase() !== (p.uid || '')) await host('setUid', { slot, uid: $('#eUid').value.trim() });
           closeModal();
         } catch (e) { toast(e.message, 'error'); }
       });
       on('eClearSig', () => act('clearSig', { slot }).then(closeModal, () => {}));
       $('#eKick').addEventListener('click', () => { if (confirm(`Remove ${p.name} from the game?`)) act('kick', { slot }).then(closeModal, () => {}); });
+    }, { refreshOnState: false });
+  }
+
+  // ---------- leaderboard ----------
+  async function openLeaderboard() {
+    let list;
+    try { list = (await host('leaderboard')).players; } catch (e) { return toast(e.message, 'error'); }
+    showModal('leaderboard', 'Leaderboard', (body) => {
+      if (!list.length) { body.innerHTML = '<p class="note">No finished games yet. Players with a player ID are added when a game ends.</p>'; return; }
+      const rows = list.map((t, i) => `<tr><td>${i + 1}</td><td><b>${esc(t.uid)}</b>${t.name && t.name.toLowerCase() !== t.uid ? ` <span class="note">${esc(t.name)}</span>` : ''}</td>
+        <td>${t.played}</td><td>${t.wins}</td><td>${money(t.winnings)}</td><td class="note">${t.lastPlayed ? esc(new Date(t.lastPlayed).toLocaleDateString()) : ''}</td></tr>`).join('');
+      body.innerHTML = `<table class="ftable"><tr><th>#</th><th>Player</th><th>Games played</th><th>Games won</th><th>Total winnings</th><th>Last played</th></tr>${rows}</table>
+        <p class="note" style="margin-top:12px">Like the show, only the winner keeps their score: winnings add up only from games won. A game is won with the top score above $0; ties are co-champions.</p>`;
     }, { refreshOnState: false });
   }
 
