@@ -1,0 +1,11 @@
+.git
+node_modules
+data
+games/*
+!games/sample-practice-game.json
+sounds/*
+fonts/*
+Claude outputs
+test
+*.md
+.env

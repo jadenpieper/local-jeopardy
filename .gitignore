@@ -9,3 +9,5 @@ sounds/*
 !sounds/README.md
 fonts/*
 !fonts/README.md
+
+.env

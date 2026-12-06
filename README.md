@@ -35,6 +35,20 @@ All devices must be on the same Wi-Fi. The first time you run it, Windows or mac
 
 A small **Practice Game (sample)** is included, so you can test everything before downloading anything.
 
+### Running in Docker
+
+Instead of installing Node.js, you can run it in a container:
+
+1. Copy `.env.example` to `.env` and set `PUBLIC_HOST` to this machine's LAN IP (for example `192.168.1.20`). The container can't see your real network address, so this is what goes into the join link and QR code.
+2. Run:
+   ```
+   docker compose up -d --build
+   docker compose logs jeopardy     # shows the addresses and host PIN
+   ```
+3. Carry on from step 3 above.
+
+`data/`, `games/`, `sounds/` and `fonts/` are mounted from this folder, so your PIN, saved game, downloaded games, sounds and font carry over between the container and `npm start`. Stop with `docker compose down`. To download games from the command line: `docker compose exec jeopardy node download.js …`.
+
 ---
 
 ## How a clue plays

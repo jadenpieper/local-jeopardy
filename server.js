@@ -10,7 +10,9 @@
  *   /display   TV board (open on the machine plugged into the TV)
  *   /play      player buzzer (phones)
  *
- * Environment: PORT (default 3000), HOST_PIN (default: random, saved in data/host-pin.txt)
+ * Environment: PORT (default 3000), HOST_PIN (default: random, saved in data/host-pin.txt),
+ *   PUBLIC_HOST / PUBLIC_PORT (address phones use to reach this machine; set these when running in
+ *   Docker, where the server can't see the host's LAN IP. Default: detected IP and PORT)
  */
 
 const http = require('http');
@@ -22,6 +24,8 @@ const { Game, GameError } = require('./lib/game');
 const archive = require('./lib/jarchive');
 
 const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_HOST = (process.env.PUBLIC_HOST || '').trim();
+const PUBLIC_PORT = Number(process.env.PUBLIC_PORT) || PORT;
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const GAMES_DIR = path.join(ROOT, 'games');
@@ -454,14 +458,15 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   const addrs = lanAddresses();
-  const ip = addrs[0]?.address || 'localhost';
-  game.joinUrl = `http://${ip}:${PORT}/play`;
+  const ip = PUBLIC_HOST || addrs[0]?.address || 'localhost';
+  const port = PUBLIC_HOST ? PUBLIC_PORT : PORT;
+  game.joinUrl = `http://${ip}:${port}/play`;
   const line = '─'.repeat(58);
   console.log(`\n${line}\n  JEOPARDY! is running\n${line}`);
   console.log(`  Host console : http://localhost:${PORT}/host`);
   console.log(`  Host PIN     : ${HOST_PIN}`);
-  console.log(`  TV display   : http://${ip}:${PORT}/display`);
+  console.log(`  TV display   : http://${ip}:${port}/display`);
   console.log(`  Players join : ${game.joinUrl}`);
-  if (addrs.length > 1) console.log(`  Other addresses: ${addrs.slice(1).map((a) => `${a.address} (${a.name})`).join(', ')}`);
+  if (!PUBLIC_HOST && addrs.length > 1) console.log(`  Other addresses: ${addrs.slice(1).map((a) => `${a.address} (${a.name})`).join(', ')}`);
   console.log(`${line}\n  Games folder : ${GAMES_DIR}\n  Press Ctrl+C to stop.\n`);
 });

@@ -1,0 +1,19 @@
+services:
+  jeopardy:
+    build: .
+    image: local-jeopardy
+    container_name: jeopardy
+    restart: unless-stopped
+    ports:
+      - "${PUBLIC_PORT:-3000}:3000"
+    environment:
+      # The container can't see your LAN IP, so tell it what phones should connect to.
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in .env to this machine's LAN IP, e.g. 192.168.1.20}
+      PUBLIC_PORT: ${PUBLIC_PORT:-3000}
+      MAX_PLAYERS: ${MAX_PLAYERS:-3}
+      HOST_PIN: ${HOST_PIN:-}
+    volumes:
+      - ./data:/app/data        # host PIN, saved game state, played list
+      - ./games:/app/games      # downloaded games
+      - ./sounds:/app/sounds:ro # your sound files
+      - ./fonts:/app/fonts:ro   # your board font
