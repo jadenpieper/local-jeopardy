@@ -98,6 +98,17 @@ Final Jeopardy!: the clue appears once every wager is in. When time's up, the TV
 
 The host console still works in hostless mode for fixing mistakes: Undo, editing scores, judging for someone. It doesn't show where the Daily Doubles are.
 
+### Fuck, Marry, Kill break
+
+Turn on **Fuck, Marry, Kill break** in **Settings** for an intermission between Jeopardy! and Double Jeopardy!:
+
+1. Right after the game starts, before the board appears, each phone asks for names, anyone or anything. With 2 players each sends **two** names, with 3 or more each sends **one** (a solo player sends three). Nobody sees what anyone else wrote.
+2. The TV shows how many are in. The Jeopardy! round starts once everyone's sent theirs. The host can click **Start the round without waiting** (hostless: **Start without waiting** on a phone).
+3. When the Jeopardy! round ends, by which time everyone's forgotten what they wrote, three names are drawn at random and revealed on the TV, with no clue who wrote which. Fight it out.
+4. The host clicks **Start Double Jeopardy!** (or **Redraw** for three new picks). In hostless mode, **On to Double Jeopardy!** is on the phones.
+
+The setting takes effect when a game starts. Players who join after the names are asked for sit it out. If nobody sent a name, there's no break.
+
 ### Fair buzzing on Wi-Fi
 
 Each device times its own reaction from the moment *it* saw the buzzers open. After the first buzz arrives, the server waits a short window (150 ms by default) and picks the fastest reaction. A phone with laggy Wi-Fi isn't penalized. You can change the window in **Settings**.
@@ -165,7 +176,7 @@ A game is marked **Played** in **Games** when it reaches the final scores; you c
 
 ## Settings and options
 
-- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), Easy Host Mode (off by default), Hostless mode (off by default), Max players, and **Easier-to-read clues** (off by default).
+- **Settings** in the host console: seconds to ring in, answer countdown, early-buzz lockout, buzz fairness window, Final Jeopardy! time, auto-reopening buzzers after a wrong answer, casual Final Jeopardy! rules (on by default), drawn Final Jeopardy! responses (on by default), Easy Host Mode (off by default), Hostless mode (off by default), Fuck, Marry, Kill break (off by default), Max players, and **Easier-to-read clues** (off by default).
 - **Easier-to-read clues** is an accessibility setting: clues and responses appear on the TV and phones as written, in normal capitalization instead of ALL CAPS. Games from J! Archive keep their original capitalization, so names stay capitalized.
 - A player's **Edit** button in the host console can also switch a drawn name back to the typed one.
 - **Max players** in Settings changes the number of podiums (1–8). To lower it, remove the players in the extra seats first.

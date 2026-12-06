@@ -90,6 +90,10 @@
   .pad-tools button { flex: 1; border: none; border-radius: 10px; padding: 10px; background: #26348f; color: #fff; font-weight: 700; }
   .small-input { width: 100%; font-size: 17px; padding: 12px; border-radius: 10px; border: 2px solid #2b3a9e; background: #fff; color: var(--ink); }
   .note { font-size: 13px; opacity: .7; text-align: center; margin: 0; }
+  .fmk-title { color: var(--gold); text-align: center; }
+  .fmk-names { display: flex; flex-direction: column; gap: 8px; }
+  .fmk-names div { padding: 14px; border-radius: 12px; background: #030a52; border: 2px solid var(--gold); text-align: center; font-weight: 800; font-size: 22px; text-transform: uppercase; overflow-wrap: anywhere; }
+  .readable .fmk-names div { text-transform: none; }
 </style>
 </head>
 <body>
@@ -125,7 +129,7 @@
   let token = null;
   try { token = localStorage.getItem(KEY); } catch {}
   let state = null, conn = null, lastMainKey = '', earlyUntil = 0, buzzPending = false;
-  let finalDraft = '', finalSendTimer = null, wagerSentFor = null;
+  let finalDraft = '', finalSendTimer = null, wagerSentFor = null, fmkEditing = false;
 
   // ---------- drawing pads (name, and Final Jeopardy! responses) ----------
   // store.strokes survives the pad being re-created when the screen re-renders.
@@ -395,6 +399,35 @@
         <input id="wager" class="big-input" type="number" inputmode="numeric" min="5" max="${me.ddMax}" placeholder="Wager">
         <div class="quick"><button data-w="${Math.min(me.ddMax, 1000)}">${money(Math.min(me.ddMax, 1000))}</button><button data-w="${Math.round(me.ddMax / 2)}">Half</button><button data-w="${me.ddMax}">True DD</button></div>
         <button class="btn" id="sendWager">Lock in wager</button></div>`;
+    } else if (v.phase === 'fmk' && v.fmk) {
+      // The break before Double Jeopardy!: the three drawn names.
+      const f = v.fmk;
+      fmkEditing = false;
+      key = `fmk-picks:${(f.picks || []).join('|')}:${v.hostless}`;
+      html = `<div class="panel"><h2 class="fmk-title">Fuck · Marry · Kill</h2><p>Fuck one, marry one, kill one. No passing!</p>
+        <div class="fmk-names">${(f.picks || []).map((n) => `<div>${esc(n)}</div>`).join('')}</div></div>
+        ${v.hostless ? '<button class="btn" id="fmkNext">On to Double Jeopardy!</button>' : ''}`;
+    } else if (v.phase === 'fmk_names' && v.fmk) {
+      // Right after the start: send in names. They come back, drawn at random, before Double Jeopardy!
+      const f = v.fmk;
+      const title = '<h2 class="fmk-title">Fuck · Marry · Kill</h2>';
+      if (!f.who.includes(me.slot)) {
+        key = 'fmk-out';
+        html = `<div class="panel">${title}<p>You joined after names were asked for, so sit this one out. The round starts in a moment.</p></div>`;
+      } else if (!f.mine || fmkEditing) {
+        key = `fmk-form:${f.per}`;
+        const inputs = Array.from({ length: f.per }, (_, i) => `<input class="big-input fmk-in" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="${f.per === 1 ? 'A name' : `Name ${i + 1}`}" value="${esc((f.mine && f.mine[i]) || '')}">`).join('');
+        html = `<div class="panel">${title}
+          <p>Before we play, send in ${f.per === 1 ? 'a name' : `${f.per} names`}: anyone or anything. A celebrity, a cartoon, your boss, a kitchen appliance. Keep it secret. Some will come back later, and nobody will know who wrote which.</p>
+          ${inputs}<button class="btn" id="fmkSend">Send</button></div>`;
+      } else {
+        const others = f.waiting.filter((s) => s !== me.slot);
+        key = `fmk-sent:${f.mine.join('|')}:${f.waiting.join(',')}:${v.hostless}`;
+        html = `<div class="panel">${title}<p>You sent in:</p><div class="fmk-names">${f.mine.map((n) => `<div>${esc(n)}</div>`).join('')}</div>
+          <p>${others.length ? `Waiting on ${others.map(nameOf).join(', ')}…` : 'Starting…'}</p>
+          <button class="btn secondary" id="fmkEdit">Change</button></div>
+          ${v.hostless && others.length ? '<button class="btn" id="fmkNext">Start without waiting</button>' : ''}`;
+      }
     } else if (v.phase === 'dd_wager') {
       key = 'ddwait';
       html = `<div class="cat">${esc(v.clue.category)}</div><div id="buzz" class="other">Daily Double<small>${v.clue.ddPlayer != null ? nameOf(v.clue.ddPlayer) + ' is wagering' : ''}</small></div>`;
@@ -521,12 +554,26 @@
     if (jbox) setTimeout(() => { jbox.classList.remove('waiting'); jr.disabled = false; jw.disabled = false; }, +jbox.dataset.wait + 150);
     if (jr) jr.addEventListener('click', () => selfJudge(true));
     if (jw) jw.addEventListener('click', () => selfJudge(false));
+    const fmkSend = $('#fmkSend');
+    if (fmkSend) fmkSend.addEventListener('click', async () => {
+      const names = [...document.querySelectorAll('.fmk-in')].map((i) => i.value.trim());
+      if (names.some((n) => !n)) return toast(names.length === 1 ? 'Type a name first.' : 'Fill in every name.', 'error');
+      try { await api('/api/player/fmk', { token, names }); fmkEditing = false; render(true); } catch (e) { toast(e.message, 'error'); }
+    });
+    document.querySelectorAll('.fmk-in').forEach((inp, i, all) => inp.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      if (all[i + 1]) all[i + 1].focus(); else fmkSend.click();
+    }));
+    const fmkEdit = $('#fmkEdit');
+    if (fmkEdit) fmkEdit.addEventListener('click', () => { fmkEditing = true; render(true); });
     const nr = $('#nextRound');
     if (nr) nr.addEventListener('click', () => {
       const left = state.board ? state.board.remaining : 0;
       if (left && !confirm(`${left} clue${left === 1 ? ' is' : 's are'} still on the board. Start Double Jeopardy! anyway?`)) return;
       api('/api/player/next-round', { token }).catch((e) => toast(e.message, 'error'));
     });
+    const fmkNext = $('#fmkNext');
+    if (fmkNext) fmkNext.addEventListener('click', () => api('/api/player/fmk-next', { token }).catch((e) => toast(e.message, 'error')));
     const sg = $('#startGame');
     if (sg) sg.addEventListener('click', () => api('/api/player/start', { token }).catch((e) => toast(e.message, 'error')));
     document.querySelectorAll('.pval[data-col]').forEach((btn) => btn.addEventListener('click', () => {

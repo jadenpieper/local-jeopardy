@@ -494,14 +494,101 @@ test('double jeopardy: lowest score picks; final jeopardy flow (classic rules)',
   assert.strictEqual(g.s.phase, 'gameover');
 });
 
-test('hostless: players start Double Jeopardy! from their phones', () => {
-  const { g } = newGame({ hostless: true });
-  assert.throws(() => g.playerNextRound(0), /Jeopardy! board/);
-  g.playerStart();
-  assert.ok(g.view('player', 0).rounds.includes('DJ'), 'phones know there is a Double Jeopardy! round');
-  g.playerNextRound(2);
+test('Fuck, Marry, Kill: off by default; names asked for at the start, hidden through the round, drawn before Double Jeopardy!', () => {
+  const off = newGame().g;
+  off.start();
+  assert.strictEqual(off.s.phase, 'board', 'no names unless the setting is on');
+  off.nextRound();
+  assert.strictEqual(off.s.round, 'DJ', 'no break unless the setting is on');
+
+  const { g } = newGame({ fmkBreak: true });
+  g.start();
+  assert.strictEqual(g.s.phase, 'fmk_names', 'names come before the Jeopardy! board');
+  assert.strictEqual(g.s.round, 'J');
+  assert.strictEqual(g.view('display').fmk.per, 1);
+  assert.throws(() => g.selectClue(0, 0), /board/);
+  assert.throws(() => g.nextRound(), /Collect the names/);
+  assert.throws(() => g.submitFmk(0, ['']), /Type a name/);
+  assert.throws(() => g.submitFmk(0, ['A', 'B']), /Type a name/);
+  g.submitFmk(0, ['Gonzo']);
+  g.submitFmk(1, ['  the   Moon ']);
+  const d = g.view('display');
+  assert.deepStrictEqual(d.fmk.sent, [0, 1]);
+  assert.deepStrictEqual(d.fmk.waiting, [2]);
+  assert.ok(!JSON.stringify(d).includes('Gonzo') && !JSON.stringify(g.view('host')).includes('Gonzo'), 'nobody sees the names');
+  assert.deepStrictEqual(g.view('player', 0).fmk.mine, ['Gonzo'], 'you see your own');
+  assert.strictEqual(g.view('player', 1).fmk.mine[0], 'the Moon');
+  g.submitFmk(2, ['A toaster']);
+  assert.strictEqual(g.s.phase, 'board', 'last one in starts the round');
+  assert.strictEqual(g.view('display').fmk, undefined, 'nothing about the names during the round');
+  assert.throws(() => g.submitFmk(0, ['Late']), /Not taking names/);
+  g.s.players[1].score = -400;
+  g.nextRound();
+  assert.strictEqual(g.s.phase, 'fmk', 'break before Double Jeopardy!');
+  assert.deepStrictEqual([...g.s.fmk.picks].sort(), ['A toaster', 'Gonzo', 'the Moon']);
+  assert.ok(!JSON.stringify(g.view('display').fmk).includes('subs'), 'who wrote which stays hidden');
+  g.nextRound();
   assert.strictEqual(g.s.round, 'DJ');
   assert.strictEqual(g.s.phase, 'board');
+  assert.strictEqual(g.s.control, 1, 'lowest score still picks first in Double Jeopardy!');
+  assert.strictEqual(g.s.fmk, null);
+});
+
+test('Fuck, Marry, Kill: 2 players send two names each; host can start without waiting and redraw; no names means no break', () => {
+  const two = () => { const g = new Game({ fmkBreak: true, maxPlayers: 2 }); g.loadGame(sample(), 'x.json'); g.join('Ann'); g.join('Bob'); g.start(); return g; };
+  const g = two();
+  assert.strictEqual(g.s.fmk.per, 2);
+  assert.throws(() => g.submitFmk(0, ['Only one']), /Type 2 names/);
+  g.submitFmk(0, ['Shrek', 'shrek']);
+  g.fmkStartRound(); // host doesn't wait for Bob
+  assert.strictEqual(g.s.phase, 'board');
+  g.nextRound();
+  assert.strictEqual(g.s.phase, 'fmk');
+  assert.ok(g.s.fmk.picks.length === 3 && g.s.fmk.picks.every((n) => /shrek/i.test(n)), 'fewer than three names: repeats fill in');
+  g.fmkDraw();
+  assert.strictEqual(g.s.fmk.picks.length, 3, 'redraw');
+  g.undo();
+  assert.strictEqual(g.s.phase, 'board', 'undo goes back to the Jeopardy! board');
+  assert.strictEqual(g.s.round, 'J');
+
+  const jo = new Game({ fmkBreak: true });
+  jo.loadGame(sample(), 'x.json');
+  jo.join('Ann'); jo.join('Bob'); jo.join('Joy-Con Jo', null, undefined, { noPhone: true });
+  jo.start();
+  assert.deepStrictEqual(jo.s.fmk.who, [0, 1], 'a player without a phone is not asked for names');
+  assert.strictEqual(jo.s.fmk.per, 2, 'so the two phones send two each');
+  jo.submitFmk(0, ['A', 'B']); jo.submitFmk(1, ['C', 'D']);
+  assert.strictEqual(jo.s.phase, 'board', 'and nobody waits on them');
+  const solo = new Game({ fmkBreak: true });
+  solo.loadGame(sample(), 'x.json');
+  solo.join('Joy-Con Jo', null, undefined, { noPhone: true });
+  solo.start();
+  assert.strictEqual(solo.s.phase, 'board', 'no phones at all: no names asked for');
+
+  const none = two();
+  none.fmkStartRound();
+  none.nextRound();
+  assert.strictEqual(none.s.round, 'DJ', 'nobody sent a name: no break');
+});
+
+test('hostless: players start Double Jeopardy! from their phones and move on from the break', () => {
+  const { g } = newGame({ hostless: true, fmkBreak: true });
+  assert.throws(() => g.playerNextRound(0), /Jeopardy! board/);
+  g.playerStart();
+  assert.strictEqual(g.s.phase, 'fmk_names');
+  assert.throws(() => g.playerNextRound(0), /Jeopardy! board/, 'not while names are being collected');
+  g.submitFmk(0, ['Gonzo']);
+  g.playerFmkNext(0); // "Start without waiting"
+  assert.strictEqual(g.s.phase, 'board');
+  assert.ok(g.view('player', 0).rounds.includes('DJ'), 'phones know there is a Double Jeopardy! round');
+  g.playerNextRound(2);
+  assert.strictEqual(g.s.phase, 'fmk');
+  assert.strictEqual(g.s.fmk.picks.length, 3);
+  g.delays.fmkMin = 60000;
+  assert.throws(() => g.playerFmkNext(1), /moment/, 'a stray tap does not skip the names');
+  g.delays.fmkMin = 0;
+  g.playerFmkNext(1);
+  assert.strictEqual(g.s.round, 'DJ');
   assert.throws(() => g.playerNextRound(0), /Jeopardy! board/, 'only from the first round');
   const hosted = newGame().g;
   hosted.start();

@@ -85,6 +85,18 @@
   .verdict.ok { background: var(--green); color: #04220f; }
   .verdict.no { background: var(--red); color: #fff; }
 
+  /* ---------- Fuck, Marry, Kill break ---------- */
+  .fmk-logo { font-weight: 700; font-size: 10vh; text-transform: uppercase; color: var(--gold); letter-spacing: .03em; text-shadow: .5vh .5vh 0 #000; line-height: 1; }
+  .fmk-logo i { font-style: normal; color: #fff; margin: 0 .25em; }
+  .fmk-status { margin-top: 4vh; font-family: var(--font-ui); font-size: 3.2vh; opacity: .9; }
+  .fmk-count { margin-top: 2vh; font-size: 6vh; color: var(--gold); text-shadow: .3vh .3vh 0 #000; }
+  .fmk-cards { margin-top: 6vh; display: flex; gap: 2.5vw; justify-content: center; width: 100%; }
+  .fmk-card { flex: 1; max-width: 28vw; min-height: 24vh; display: flex; align-items: center; justify-content: center; padding: 3vh 2vw;
+    background: rgba(0,0,0,.4); border: .45vh solid var(--gold); border-radius: 2vh; font-family: var(--font-clue); font-weight: 700;
+    font-size: 5.6vh; line-height: 1.15; text-transform: uppercase; text-shadow: .3vh .3vh 0 #000; overflow-wrap: anywhere;
+    animation: ddspin .9s cubic-bezier(.2,.9,.25,1.15) both; }
+  .readable .fmk-card { text-transform: none; }
+
   /* ---------- lobby / game over ---------- */
   .logo { font-weight: 700; font-size: 15vh; color: #fff; letter-spacing: .02em; text-shadow: .6vh .6vh 0 #000, 0 0 5vh rgba(255,255,255,.25); }
   .join { display: flex; gap: 4vw; align-items: center; margin-top: 4vh; text-align: left; }
@@ -276,6 +288,18 @@
     return html + '</div>';
   }
 
+  function fmkHtml(v) {
+    const f = v.fmk;
+    const logo = '<div class="fmk-logo">Fuck<i>·</i>Marry<i>·</i>Kill</div>';
+    if (v.phase === 'fmk' && f.picks) {
+      const cards = f.picks.map((n, i) => `<div class="fmk-card" style="animation-delay:${(0.3 + i * 0.9).toFixed(1)}s">${esc(n)}</div>`).join('');
+      return `<div class="full">${logo}<div class="fmk-cards">${cards}</div></div>`;
+    }
+    const ask = f.per === 1 ? 'Before we play, send in a name on your phone' : `Before we play, send in ${f.per} names on your phone`;
+    return `<div class="full">${logo}<div class="fmk-status">${ask}. Keep it secret. They'll be back.</div>
+      <div class="fmk-count">${f.sent.length} of ${f.who.length} in</div></div>`;
+  }
+
   function lobbyHtml(v) {
     const url = (v.joinUrl || '').replace(/^https?:\/\//, '');
     const gameLine = v.game ? `Tonight's game: ${esc(v.game.title)}` : 'Waiting for the host to choose a game…';
@@ -322,6 +346,7 @@
       case 'lobby': html = lobbyHtml(v); break;
       case 'board': html = v.board ? boardHtml(v) : lobbyHtml(v); break;
       case 'dd_wager': html = ddHtml(v); break;
+      case 'fmk_names': case 'fmk': html = v.fmk ? fmkHtml(v) : lobbyHtml(v); break;
       case 'clue': html = clueHtml(v); break;
       case 'final_category': case 'final_clue': case 'final_judging': html = finalHtml(v); break;
       case 'gameover': html = gameoverHtml(v); break;
